@@ -1,5 +1,6 @@
 import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server'
-import { describe, expect, it } from 'vitest'
+import { NextRequest } from 'next/server'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { config, isBlockedInternalApi } from './proxy'
 
@@ -67,9 +68,53 @@ describe('config.matcher', () => {
     }
   })
 
-  it('それ以外の API では起動しない', () => {
-    for (const url of ['/api/health', '/api/stages', '/api/globals/site_settings', '/api/users/me', '/api/payload-preferencesX']) {
-      expect(matches(url), url).toBe(false)
+  it('StagingAccessGuard が全要求を見られるよう、すべての経路で起動する', () => {
+    for (const url of ['/api/health', '/api/stages', '/admin', '/_next/static/chunks/a.js', '/']) {
+      expect(matches(url), url).toBe(true)
     }
+  })
+})
+
+describe('proxy (StagingAccessGuard)', () => {
+  const load = async (env: Record<string, string>) => {
+    vi.resetModules()
+    for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v)
+    return (await import('./proxy')).proxy
+  }
+  const req = (path: string, headers: Record<string, string> = {}) =>
+    new NextRequest(`https://cms.example${path}`, { headers })
+
+  afterEach(() => vi.unstubAllEnvs())
+
+  it('未設定なら素通し', async () => {
+    const proxy = await load({ CF_ACCESS_TEAM_DOMAIN: '', CF_ACCESS_AUD: '' })
+    expect((await proxy(req('/api/users'))).status).toBe(200)
+  })
+
+  it('片方だけの設定でも素通し', async () => {
+    const proxy = await load({ CF_ACCESS_TEAM_DOMAIN: 'team.cloudflareaccess.com', CF_ACCESS_AUD: '' })
+    expect((await proxy(req('/api/users'))).status).toBe(200)
+  })
+
+  it('有効時は JWT が無ければ 403', async () => {
+    const proxy = await load({ CF_ACCESS_TEAM_DOMAIN: 'team.cloudflareaccess.com', CF_ACCESS_AUD: 'aud' })
+    expect((await proxy(req('/api/users'))).status).toBe(403)
+    expect((await proxy(req('/admin'))).status).toBe(403)
+  })
+
+  it('有効時に不正な JWT は 403', async () => {
+    const proxy = await load({ CF_ACCESS_TEAM_DOMAIN: 'team.cloudflareaccess.com', CF_ACCESS_AUD: 'aud' })
+    const res = await proxy(req('/api/users', { 'Cf-Access-Jwt-Assertion': 'garbage' }))
+    expect(res.status).toBe(403)
+  })
+
+  it('有効時でも /api/health は対象外', async () => {
+    const proxy = await load({ CF_ACCESS_TEAM_DOMAIN: 'team.cloudflareaccess.com', CF_ACCESS_AUD: 'aud' })
+    expect((await proxy(req('/api/health'))).status).toBe(200)
+  })
+
+  it('有効時は Access 未通過ならブロック対象の内部 API も 403', async () => {
+    const proxy = await load({ CF_ACCESS_TEAM_DOMAIN: 'team.cloudflareaccess.com', CF_ACCESS_AUD: 'aud' })
+    expect((await proxy(req('/api/payload-migrations'))).status).toBe(403)
   })
 })
