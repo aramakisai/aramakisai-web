@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 
+import { createAccessVerifier, isAccessGuardEnabled } from './auth/access-guard'
+
 const idPath = (segments: string[], length: number) => segments.length === length
 
 /**
@@ -36,20 +38,28 @@ export function isBlockedInternalApi(method: string, pathname: string, searchPar
   return false
 }
 
-export function proxy(request: NextRequest) {
+const accessVerifier = isAccessGuardEnabled()
+  ? createAccessVerifier({
+      teamDomain: process.env.CF_ACCESS_TEAM_DOMAIN as string,
+      aud: process.env.CF_ACCESS_AUD as string,
+    })
+  : null
+
+export async function proxy(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl
+  // Cloud Run の probe はコンテナへ直接届き Access の JWT を持たない
+  if (accessVerifier && pathname !== '/api/health') {
+    if (!(await accessVerifier(request.headers.get('Cf-Access-Jwt-Assertion')))) {
+      return new NextResponse(null, { status: 403 })
+    }
+  }
   if (isBlockedInternalApi(request.method, pathname, searchParams)) {
     return new NextResponse(null, { status: 404 })
   }
   return NextResponse.next()
 }
 
-// middleware は起動自体に CPU を使うため、ブロック対象の経路だけに絞る
+// StagingAccessGuard が全要求を検証するため、全経路で起動する。無効時は即 next() で返す
 export const config = {
-  matcher: [
-    '/api/payload-preferences/:path*',
-    '/api/payload-locked-documents/:path*',
-    '/api/payload-migrations/:path*',
-    '/api/globals/payload-jobs-stats/:path*',
-  ],
+  matcher: ['/:path*'],
 }

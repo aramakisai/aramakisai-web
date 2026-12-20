@@ -44,19 +44,17 @@ RUN \
   fi
 
 # Payload の CLI と TypeScript のマイグレーションは standalone 出力に含まれないため、
-# PreSync Job から `payload migrate` を実行できるビルド途中の段階を別イメージとして押し出す。
-# ビルド用のプレースホルダを空に戻し、実値が注入されていなければ起動時に落ちるようにする
+# migrate ジョブ (migrate → GRANT → ANALYZE) を実行できるビルド途中の段階を別イメージとして押し出す。
 FROM base AS migrator
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-# ビルド用のプレースホルダを空に戻し、実値が注入されていなければ起動時に落ちるようにする
-ENV PAYLOAD_SECRET="" \
-    DATABASE_URL=""
+# 実値が注入されていなければ起動時に落ちるよう、ビルド用のプレースホルダを空に戻す
+ENV PAYLOAD_SECRET=""
 # runner と同じ非 root ユーザーで動かす。マイグレーションはファイルを書かず読み取りだけで足りる
 RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 nextjs
 USER nextjs
-CMD ["node_modules/.bin/payload", "migrate"]
+CMD ["node", "--import=tsx/esm", "scripts/migrate-job.ts"]
 
 
 # Production image, copy all the files and run next

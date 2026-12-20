@@ -12,6 +12,7 @@ import { isExecutive, toCmsUser } from './access/roles'
 import { authentikEndpoints } from './auth/authentik-endpoints'
 import { sendInvitation } from './auth/invitation'
 import { collections } from './collections'
+import { resolvePoolConfig } from './db/connection'
 import { createPgWithPoolErrorHandler, resolveReadReplicaUrl } from './db/read-replica'
 import { isOidcEnabled, optionalEnv, requireEnv } from './env'
 import { opsParkingHealthEndpoints } from './endpoints/ops-parking-health'
@@ -32,7 +33,7 @@ const s3Bucket = optionalEnv('S3_BUCKET')
 // docker-mailserver への接続先。infisical run --env=prod には入らないため、ローカルは常にコンソール出力になる。
 const smtpHost = optionalEnv('SMTP_HOST')
 
-const databaseUrl = requireEnv('DATABASE_URL')
+const poolConfig = await resolvePoolConfig()
 const readReplicaUrl = await resolveReadReplicaUrl()
 
 const filename = fileURLToPath(import.meta.url)
@@ -198,8 +199,8 @@ export default buildConfig({
     autoGenerate: false,
   },
   db: postgresAdapter({
-    pg: createPgWithPoolErrorHandler(databaseUrl),
-    pool: { connectionString: databaseUrl },
+    pg: createPgWithPoolErrorHandler(readReplicaUrl),
+    pool: poolConfig,
     migrationDir: path.resolve(dirname, 'migrations'),
     // dev push はコレクション定義に無い制約を DROP する。手書きマイグレーションが入れた
     // CHECK と複合 UNIQUE が接続のたびに消えるため、スキーマ変更は常に migrate 経由にする
