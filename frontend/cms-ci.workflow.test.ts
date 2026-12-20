@@ -24,6 +24,7 @@ type Job = {
   needs?: string | string[];
   if?: string;
   permissions?: Record<string, string>;
+  concurrency?: { group?: string; 'cancel-in-progress'?: boolean };
   services?: Record<string, unknown>;
   env?: Record<string, unknown>;
   strategy?: { matrix?: { include?: Record<string, unknown>[] } };
@@ -33,6 +34,7 @@ type Job = {
 type Workflow = {
   on: Record<string, { paths?: string[]; branches?: string[] } | null>;
   permissions?: Record<string, string>;
+  concurrency?: unknown;
   jobs: Record<string, Job>;
 };
 
@@ -59,10 +61,63 @@ describe('cms-ci workflow', () => {
     expect(workflow.on.push?.branches).toEqual(['main']);
   });
 
-  it('PR では検証のみを行い、適用系ジョブを走らせない', () => {
+  it('イメージの push は verify の後。PR は同一リポジトリのブランチだけ', () => {
     const releaseImages = workflow.jobs['release-images'];
     expect(releaseImages.if).toContain("github.event_name == 'push'");
+    expect(releaseImages.if).toContain(
+      "github.event_name == 'workflow_dispatch'",
+    );
+    expect(releaseImages.if).toContain(
+      'github.event.pull_request.head.repo.full_name == github.repository',
+    );
     expect(releaseImages.needs).toBe('verify');
+  });
+
+  it('デプロイは release-images の後に 1 件ずつ実行し、取り消さない', () => {
+    const deploy = workflow.jobs.deploy;
+    expect(deploy.needs).toBe('release-images');
+    expect(deploy.concurrency?.['cancel-in-progress']).toBe(false);
+    expect(deploy.concurrency?.group).toContain('cms-deploy-');
+    expect(deploy.concurrency?.group).toContain("'staging'");
+    expect(deploy.concurrency?.group).toContain("'prod'");
+    expect(deploy.permissions?.['id-token']).toBe('write');
+    expect(workflow.concurrency).toBeUndefined();
+    expect(workflow.jobs.verify.concurrency?.['cancel-in-progress']).toBe(true);
+  });
+
+  it('本番は main の push・dispatch、ステージングは PR の WIF プールを使う', () => {
+    const deploy = workflow.jobs.deploy;
+    expect(deploy.if).toContain("github.ref == 'refs/heads/main'");
+    const text = JSON.stringify(deploy.env);
+    expect(text).toContain('cms-prod-deploy');
+    expect(text).toContain('cms-staging-deploy');
+    expect(text).toContain('cms-prod-deployer');
+    expect(text).toContain('cms-staging-deployer');
+    expect(text).toContain('cms-prod-migrate');
+    expect(text).toContain('cms-staging-migrate');
+  });
+
+  it('migrate ジョブの更新・実行 (--wait)・サービスのデプロイを digest 指定でこの順に行う', () => {
+    const runs = stepsOf(workflow.jobs.deploy).map((step) => step.run ?? '');
+    const idx = (needle: string) => runs.findIndex((r) => r.includes(needle));
+    const update = idx('gcloud run jobs update');
+    const execute = idx('gcloud run jobs execute');
+    const deploy = idx('gcloud run deploy');
+    expect(update).toBeGreaterThanOrEqual(0);
+    expect(execute).toBeGreaterThan(update);
+    expect(deploy).toBeGreaterThan(execute);
+    expect(runs[execute]).toContain('--wait');
+    expect(runs[update]).toContain('--image "$MIGRATE_IMAGE"');
+    expect(runs.join('\n')).toContain(
+      'aramakisai-cms-migrate@$(cat digests/digest-migrator)',
+    );
+    expect(runs[deploy]).toContain('--image "$RUNNER_IMAGE"');
+    expect(runs.join('\n')).toContain(
+      'aramakisai-cms@$(cat digests/digest-runner)',
+    );
+    expect(runs[deploy]).toContain('--labels commit-sha=${{ github.sha }}');
+    const steps = stepsOf(workflow.jobs.deploy);
+    expect(steps[deploy].if).toBeUndefined();
   });
 
   it('infra へタグ更新 PR を作るジョブを持たない (新イメージは K3s の env で動かないため止めている)', () => {
