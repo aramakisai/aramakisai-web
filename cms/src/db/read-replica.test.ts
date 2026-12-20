@@ -35,21 +35,33 @@ describe('resolveReadReplicaUrl', () => {
 describe('createPgWithPoolErrorHandler', () => {
   const primary = 'postgres://x:y@127.0.0.1:1/p'
   const replica = 'postgres://x:y@127.0.0.1:2/p'
-  afterEach(() => vi.restoreAllMocks())
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllEnvs()
+  })
 
   it('Pool の error イベントで落ちない', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    const pool = new (createPgWithPoolErrorHandler(primary).Pool)({ connectionString: primary })
+    const pool = new (createPgWithPoolErrorHandler(undefined).Pool)({ connectionString: primary })
     expect(() => pool.emit('error', new Error('Connection terminated unexpectedly'))).not.toThrow()
     await pool.end()
   })
 
-  it('primary は max 5、レプリカは max 10', async () => {
-    const { Pool } = createPgWithPoolErrorHandler(primary)
+  it('primary は DB_POOL_MAX、レプリカは max 10', async () => {
+    vi.stubEnv('DB_POOL_MAX', '2')
+    const { Pool } = createPgWithPoolErrorHandler(replica)
     const p = new Pool({ connectionString: primary, max: 5 })
     const r = new Pool({ connectionString: replica, max: 5 })
-    expect([p.options.max, r.options.max]).toEqual([5, 10])
+    expect([p.options.max, r.options.max]).toEqual([2, 10])
     await Promise.all([p.end(), r.end()])
+  })
+
+  it('レプリカが無ければ接続文字列の無いコネクタ経路の Pool も DB_POOL_MAX になる', async () => {
+    vi.stubEnv('DB_POOL_MAX', '3')
+    const { Pool } = createPgWithPoolErrorHandler(undefined)
+    const p = new Pool({ max: 5 })
+    expect(p.options.max).toBe(3)
+    await p.end()
   })
 })
 
