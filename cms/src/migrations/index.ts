@@ -47,7 +47,6 @@ import * as migration_20261111_134530_signage_slide_animated_logo from './202611
 import * as migration_20261111_141522_topics_embed from './20261111_141522_topics_embed';
 
 import * as migration_20261220_000001_deploy_verify_noop from './20261220_000001_deploy_verify_noop';
-import * as migration_20261220_000002_deploy_verify_fail from './20261220_000002_deploy_verify_fail';
 
 export const migrations = [
   {
@@ -289,10 +288,5 @@ export const migrations = [
     up: migration_20261220_000001_deploy_verify_noop.up,
     down: migration_20261220_000001_deploy_verify_noop.down,
     name: '20261220_000001_deploy_verify_noop',
-  },
-  {
-    up: migration_20261220_000002_deploy_verify_fail.up,
-    down: migration_20261220_000002_deploy_verify_fail.down,
-    name: '20261220_000002_deploy_verify_fail',
   },
 ];
