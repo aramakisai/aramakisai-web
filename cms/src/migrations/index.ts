@@ -46,6 +46,8 @@ import * as migration_20261106_111953_parking_camera_judge_health from './202611
 import * as migration_20261111_134530_signage_slide_animated_logo from './20261111_134530_signage_slide_animated_logo';
 import * as migration_20261111_141522_topics_embed from './20261111_141522_topics_embed';
 
+import * as migration_20261220_000001_deploy_verify_noop from './20261220_000001_deploy_verify_noop';
+
 export const migrations = [
   {
     up: migration_20260827_082729_initial.up,
@@ -281,5 +283,10 @@ export const migrations = [
     up: migration_20261111_141522_topics_embed.up,
     down: migration_20261111_141522_topics_embed.down,
     name: '20261111_141522_topics_embed'
+  },
+  {
+    up: migration_20261220_000001_deploy_verify_noop.up,
+    down: migration_20261220_000001_deploy_verify_noop.down,
+    name: '20261220_000001_deploy_verify_noop',
   },
 ];
