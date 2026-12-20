@@ -17,6 +17,8 @@ const fetchMock = vi.fn();
 
 beforeEach(() => {
   vi.useFakeTimers();
+  // 実時計だと開催日から日が経つほど全区画が古い扱いになるため、描画時刻に固定する
+  vi.setSystemTime(new Date(RENDERED_AT));
   vi.stubGlobal('fetch', fetchMock);
   fetchMock.mockReset();
   sendGaEvent.mockReset();
