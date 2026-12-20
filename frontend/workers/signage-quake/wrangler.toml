@@ -15,7 +15,7 @@ QUAKE_ACTIVE_FROM = "2026-10-23T09:00:00+09:00"
 QUAKE_ACTIVE_UNTIL = "2026-11-22T00:00:00+09:00"
 
 [triggers]
-crons = ["*/5 * * * *"]
+crons = []
 
 [[durable_objects.bindings]]
 name = "QUAKE_RELAY"
