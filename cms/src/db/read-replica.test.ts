@@ -5,6 +5,34 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createPgWithPoolErrorHandler, resolveReadReplicaUrl } from './read-replica'
 
 describe('resolveReadReplicaUrl', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllEnvs()
+  })
+
+  it('CLOUD_SQL_INSTANCE があれば DATABASE_REPLICA_URL を無視して警告する', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.stubEnv('CLOUD_SQL_INSTANCE', 'p:asia-northeast1:i')
+    const server = net.createServer((s) => s.destroy())
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
+    const { port } = server.address() as net.AddressInfo
+    try {
+      expect(
+        await resolveReadReplicaUrl(`postgres://x:y@127.0.0.1:${port}/payload`),
+      ).toBeUndefined()
+      expect(warn).toHaveBeenCalledTimes(1)
+    } finally {
+      server.close()
+    }
+  })
+
+  it('CLOUD_SQL_INSTANCE があってもレプリカ未設定なら警告しない', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.stubEnv('CLOUD_SQL_INSTANCE', 'p:asia-northeast1:i')
+    expect(await resolveReadReplicaUrl(undefined)).toBeUndefined()
+    expect(warn).not.toHaveBeenCalled()
+  })
+
   it('未設定なら undefined', async () => {
     expect(await resolveReadReplicaUrl(undefined)).toBeUndefined()
   })

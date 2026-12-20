@@ -22,6 +22,9 @@ export function buildGrantStatements(runtimeRole: string, readerRoles: string[])
     ...readerRoles.flatMap((role) => [
       `GRANT SELECT ON ALL TABLES IN SCHEMA public TO ${quote(role)}`,
       `ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO ${quote(role)}`,
+      // PG16 の pg_dump は sequence の値を読むため、表の SELECT だけでは permission denied になる
+      `GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO ${quote(role)}`,
+      `ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON SEQUENCES TO ${quote(role)}`,
     ]),
   ]
 }

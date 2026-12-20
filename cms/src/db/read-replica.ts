@@ -33,6 +33,12 @@ export async function resolveReadReplicaUrl(
   timeoutMs = PROBE_TIMEOUT_MS,
 ): Promise<string | undefined> {
   if (!url) return undefined
+  // db-postgres はレプリカ用 Pool を primary の pool 設定のコピーで作るため、コネクタの stream が
+  // 引き継がれてレプリカ宛ての接続が primary に向かってしまう
+  if (optionalEnv('CLOUD_SQL_INSTANCE')) {
+    console.warn('CLOUD_SQL_INSTANCE が設定されているため DATABASE_REPLICA_URL を無視する')
+    return undefined
+  }
   let parsed: URL
   try {
     parsed = new URL(url)
