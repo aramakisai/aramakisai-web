@@ -61,11 +61,15 @@ describe('cms-ci workflow', () => {
 
   it('PR では検証のみを行い、適用系ジョブを走らせない', () => {
     const releaseImages = workflow.jobs['release-images'];
-    const release = workflow.jobs.release;
     expect(releaseImages.if).toContain("github.event_name == 'push'");
     expect(releaseImages.needs).toBe('verify');
-    expect(release.if).toContain("github.event_name == 'push'");
-    expect(release.needs).toBe('release-images');
+  });
+
+  it('infra へタグ更新 PR を作るジョブを持たない (新イメージは K3s の env で動かないため止めている)', () => {
+    expect(workflow.jobs.release).toBeUndefined();
+    const text = readFileSync(WORKFLOW_PATH, 'utf8');
+    expect(text).not.toContain('aramakisai-infra');
+    expect(text).not.toContain('gh pr create');
   });
 
   it('検証は type-check・テスト・ビルドを含む', () => {
@@ -91,37 +95,25 @@ describe('cms-ci workflow', () => {
     expect(step.run).toContain('../frontend/src/cms-types.ts');
   });
 
-  it('シークレットは Infisical から取得し .env を作らない', () => {
-    const release = workflow.jobs.release;
-    const runs = stepsOf(release).map((step) => step.run ?? '');
-    expect(runs.some((run) => run.includes('infisical login'))).toBe(true);
-    expect(runs.every((run) => !run.includes('> .env'))).toBe(true);
-    expect(release.env?.INFISICAL_UNIVERSAL_AUTH_CLIENT_ID).toBe(
-      '${{ secrets.INFISICAL_CLIENT_ID }}',
-    );
+  it('どのジョブも .env を作らない', () => {
+    for (const job of Object.values(workflow.jobs)) {
+      expect(
+        stepsOf(job).every((step) => !(step.run ?? '').includes('> .env')),
+      ).toBe(true);
+    }
   });
 
-  it('イメージをレジストリへ push してから infra のタグを差し替える', () => {
+  it('イメージをレジストリへ push する', () => {
     const releaseImages = workflow.jobs['release-images'];
-    const release = workflow.jobs.release;
-
     const pushStep = findStep(releaseImages, (step) =>
       (step.uses ?? '').startsWith('docker/build-push-action'),
     );
     expect(pushStep.with?.push).toBe(true);
     expect(releaseImages.permissions?.packages).toBe('write');
-
-    // release は release-images (両イメージの並列ビルド) の完了を待ってからタグを差し替える
-    expect(release.needs).toBe('release-images');
-    const pinIndex = stepsOf(release).findIndex((step) =>
-      (step.run ?? '').includes('newTag'),
-    );
-    expect(pinIndex).toBeGreaterThanOrEqual(0);
   });
 
-  it('infra のタグ更新は digest でも固定し、digest は各 matrix のビルド結果から渡す', () => {
+  it('digest は各 matrix のビルド結果から artifact で残す', () => {
     const releaseImages = workflow.jobs['release-images'];
-    const release = workflow.jobs.release;
     const build = findStep(releaseImages, (step) =>
       (step.uses ?? '').startsWith('docker/build-push-action'),
     );
@@ -131,13 +123,13 @@ describe('cms-ci workflow', () => {
         (step.run ?? '').includes('steps.build.outputs.digest'),
       ),
     ).toBe(true);
-
-    const pin = findStep(release, (step) =>
-      (step.run ?? '').includes('newTag'),
-    );
-    expect(pin.run).toContain('digest:');
-    expect(pin.run).toContain('digest-runner');
-    expect(pin.run).toContain('digest-migrator');
+    expect(
+      stepsOf(releaseImages).some(
+        (step) =>
+          (step.uses ?? '').startsWith('actions/upload-artifact') &&
+          step.with?.name === 'digest-${{ matrix.image }}',
+      ),
+    ).toBe(true);
   });
 
   it('マイグレーションを適用してからテストを走らせる', () => {
@@ -152,14 +144,6 @@ describe('cms-ci workflow', () => {
     expect(testIndex).toBeGreaterThan(migrateIndex);
   });
 
-  it('prod のみへ適用する', () => {
-    const step = findStep(workflow.jobs.release, (s) =>
-      (s.run ?? '').includes('newTag'),
-    );
-    expect(step.run).toContain('gitops/manifests/prod/cms/kustomization.yaml');
-    expect(step.run).not.toContain('staging');
-  });
-
   it('Payload CLI を含むマイグレーション用イメージも同じタグで push する (matrix)', () => {
     const include = workflow.jobs['release-images'].strategy?.matrix?.include;
     expect(include, 'release-images の matrix.include が無い').toBeDefined();
@@ -169,15 +153,5 @@ describe('cms-ci workflow', () => {
     const runner = include?.find((entry) => entry.image === 'runner');
     expect(runner, 'runner ステージのビルド設定が無い').toBeDefined();
     expect(runner?.target).toBeUndefined();
-  });
-
-  it('マイグレーションがデプロイより先に適用されることを PR 本文で明示する', () => {
-    const step = findStep(workflow.jobs.release, (s) =>
-      (s.run ?? '').includes('gh pr create'),
-    );
-    expect(step.run).toContain('payload migrate');
-    expect(step.run).toContain(
-      'マイグレーションはデプロイより先に適用されます',
-    );
   });
 });
