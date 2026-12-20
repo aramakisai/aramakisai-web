@@ -1,6 +1,9 @@
 import { expect, test, type Page, type Request } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { checkCmsReachable } from '../scripts/cms-check';
+import {
+  checkCmsReachable,
+  cmsAccessHeadersFromEnv,
+} from '../scripts/cms-check';
 
 // Depends on CMS collections: site_settings
 
@@ -66,7 +69,9 @@ async function setVisibility(page: Page, state: 'hidden' | 'visible') {
 test('/access が専用ページとして出て、サイト設定の本文と時刻表・出典が出る', async ({
   page,
 }) => {
-  const res = await fetch(`${CMS_URL}/api/globals/site_settings?depth=0`);
+  const res = await fetch(`${CMS_URL}/api/globals/site_settings?depth=0`, {
+    headers: cmsAccessHeadersFromEnv(),
+  });
   const settings = (await res.json()) as { access_content_html?: string };
   const heading = /<h2[^>]*>([\s\S]*?)<\/h2>/
     .exec(settings.access_content_html ?? '')?.[1]

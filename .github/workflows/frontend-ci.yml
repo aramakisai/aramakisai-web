@@ -317,6 +317,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      id-token: write
     env:
       INFISICAL_UNIVERSAL_AUTH_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
       INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
@@ -372,11 +373,26 @@ jobs:
             --plain --silent)" >> "$GITHUB_ENV"
           echo "INFISICAL_PROJECT_ID=$(python3 -c "import json;print(json.load(open('.infisical.json'))['workspaceId'])")" >> "$GITHUB_ENV"
 
+      # ステージング CMS (Cloudflare Access 保護) のサービストークンを Secret Manager から読む。
+      # 値は mask して GITHUB_ENV に置き、期待データの取得 (scripts/cms-check.ts) のヘッダに使う
+      - name: Authenticate to Google Cloud (web-ci-pr)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/254413599528/locations/global/workloadIdentityPools/web-ci-pr/providers/github
+
+      - name: Read staging CMS service token
+        run: |
+          for pair in CMS_ACCESS_CLIENT_ID:ci_CMS_DEV_ACCESS_CLIENT_ID CMS_ACCESS_CLIENT_SECRET:ci_CMS_DEV_ACCESS_CLIENT_SECRET; do
+            value=$(gcloud secrets versions access latest --secret="${pair#*:}" --project=aramakisai-home-page)
+            echo "::add-mask::$value"
+            echo "${pair%%:*}=$value" >> "$GITHUB_ENV"
+          done
+
       - name: Wait for preview to become reachable
         run: infisical run --token="$INFISICAL_TOKEN" --projectId="$INFISICAL_PROJECT_ID" --env=staging -- pnpm exec tsx scripts/wait-for-preview.ts
 
       - name: Run staging preview E2E tests
-        run: infisical run --token="$INFISICAL_TOKEN" --projectId="$INFISICAL_PROJECT_ID" --env=staging -- env NEXT_PUBLIC_CMS_URL=https://cms.aramakisai.com pnpm exec playwright test --grep-invert '@local-fixture'
+        run: infisical run --token="$INFISICAL_TOKEN" --projectId="$INFISICAL_PROJECT_ID" --env=staging -- env NEXT_PUBLIC_CMS_URL=https://cms-dev.aramakisai.com pnpm exec playwright test --grep-invert '@local-fixture'
 
       - name: Upload Playwright report (trace/screenshot)
         if: failure()

@@ -480,3 +480,22 @@ describe('.github/workflows/frontend-ci.yml — ステージング CMS の参照
     expect(job.permissions).not.toHaveProperty('id-token');
   });
 });
+
+describe('.github/workflows/frontend-ci.yml — e2e (staging preview) の期待データ', () => {
+  it('preview と同じステージング CMS をサービストークン付きで読む', () => {
+    const job = loadWorkflow().jobs['e2e'];
+    expect(job.permissions).toMatchObject({ 'id-token': 'write' });
+    const auth = job.steps.find((s) =>
+      s.uses?.startsWith('google-github-actions/auth'),
+    );
+    expect(String(auth?.with?.workload_identity_provider)).toMatch(
+      /\/workloadIdentityPools\/web-ci-pr\/providers\/github$/,
+    );
+    const commands = runCommands(job).join('\n');
+    expect(commands).toContain('ci_CMS_DEV_ACCESS_CLIENT_SECRET');
+    expect(commands).toContain('::add-mask::');
+    expect(commands).toContain(
+      'NEXT_PUBLIC_CMS_URL=https://cms-dev.aramakisai.com pnpm exec playwright',
+    );
+  });
+});
