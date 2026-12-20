@@ -1,6 +1,5 @@
-// K8s の readiness / liveness 共用。DB には触れない: DB の switchover で全 Pod が
-// 受付から外れて全停止になるのを避けるため、プロセスが HTTP を返せることだけを示す。
-// catch-all の `api/[...slug]` (Payload REST) より具体的なパスが優先されるので認証を通らない。
+// 検証用: Cloud Run 上でだけ 503 を返す (CI のテストは K_SERVICE 未設定で通る)
 export function GET() {
+  if (process.env.K_SERVICE) return Response.json({ status: 'ng' }, { status: 503 })
   return Response.json({ status: 'ok' }, { headers: { 'Cache-Control': 'no-store' } })
 }
