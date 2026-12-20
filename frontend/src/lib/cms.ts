@@ -1,6 +1,7 @@
 import type { Config } from '@/cms-types';
 import { cache } from 'react';
 import { env } from '@/env';
+import { cmsAccessHeaders } from './cms-access';
 
 type CmsCollections = Config['collections'];
 type CmsGlobals = Config['globals'];
@@ -131,6 +132,7 @@ async function cachedFetch(
 ): Promise<Response> {
   const cache = getEdgeCache();
   const signal = timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined;
+  const headers = await cmsAccessHeaders();
   const retainedKey = new Request(
     `${url}${url.includes('?') ? '&' : '?'}__retained=1`,
   );
@@ -140,8 +142,9 @@ async function cachedFetch(
     );
   }
   // TTL 0 は即時反映が要る取得。エッジキャッシュも Next の fetch キャッシュも通さない
-  if (ttlSeconds === 0) return fetch(url, { cache: 'no-store', signal });
-  if (!cache) return fetch(url, { signal });
+  if (ttlSeconds === 0)
+    return fetch(url, { cache: 'no-store', signal, headers });
+  if (!cache) return fetch(url, { signal, headers });
   const withParam = (name: string, value: number) =>
     new Request(`${url}${url.includes('?') ? '&' : '?'}${name}=${value}`);
   // キャッシュキーは URL のみなので、既定外の TTL は別キーにして同じクエリを別 TTL と共有しない。
@@ -154,7 +157,7 @@ async function cachedFetch(
         : withParam('__cache_ttl', ttlSeconds);
   const hit = await cache.match(key);
   if (hit) return hit;
-  const response = await fetch(url, { signal });
+  const response = await fetch(url, { signal, headers });
   if (response.ok) {
     try {
       const { getCloudflareContext } = await import('@opennextjs/cloudflare');
