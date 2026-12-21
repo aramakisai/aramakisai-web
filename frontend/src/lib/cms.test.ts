@@ -87,6 +87,29 @@ describe('cms.findMany', () => {
   });
 });
 
+describe('cms のサービストークン', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it('secret があるとき取得にヘッダを付ける', async () => {
+    vi.stubEnv('CMS_ACCESS_CLIENT_ID', 'id');
+    vi.stubEnv('CMS_ACCESS_CLIENT_SECRET', 'sec');
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ id: 1 }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    await cms.findGlobal('site_settings');
+    expect(fetchMock.mock.calls[0][1].headers).toEqual({
+      'CF-Access-Client-Id': 'id',
+      'CF-Access-Client-Secret': 'sec',
+    });
+  });
+});
+
 describe('cms.findGlobal', () => {
   afterEach(() => vi.unstubAllGlobals());
 

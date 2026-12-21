@@ -14,14 +14,14 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: cms-ci-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   verify:
     name: Type-check, test and build
     runs-on: ubuntu-latest
+    # デプロイ中のジョブは取り消さないため、取り消しは検証だけに掛ける
+    concurrency:
+      group: cms-ci-${{ github.ref }}
+      cancel-in-progress: true
     services:
       postgres:
         image: postgres:16-alpine
@@ -117,7 +117,10 @@ jobs:
   release-images:
     name: Build and push image (${{ matrix.image }})
     needs: verify
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: >-
+      github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -162,3 +165,55 @@ jobs:
         with:
           name: digest-${{ matrix.image }}
           path: digest-${{ matrix.image }}
+
+  deploy:
+    name: Deploy (${{ github.event_name == 'pull_request' && 'staging' || 'prod' }})
+    needs: release-images
+    if: >-
+      ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      github.ref == 'refs/heads/main') ||
+      (github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    # 本番とステージングは別グループ。実行中のデプロイは取り消さず、待たせて 1 件ずつ流す
+    concurrency:
+      group: cms-deploy-${{ github.event_name == 'pull_request' && 'staging' || 'prod' }}
+      cancel-in-progress: false
+    env:
+      GCP_PROJECT: aramakisai-home-page
+      GCP_REGION: asia-northeast1
+      WIF_POOL: ${{ github.event_name == 'pull_request' && 'cms-staging-deploy' || 'cms-prod-deploy' }}
+      DEPLOYER_SA: ${{ github.event_name == 'pull_request' && 'cms-staging-deployer' || 'cms-prod-deployer' }}
+      CMS_SERVICE: ${{ github.event_name == 'pull_request' && 'cms-staging' || 'cms-prod' }}
+      MIGRATE_JOB: ${{ github.event_name == 'pull_request' && 'cms-staging-migrate' || 'cms-prod-migrate' }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: digest-*
+          merge-multiple: true
+          path: digests
+
+      - name: Resolve image references
+        run: |
+          {
+            echo "RUNNER_IMAGE=ghcr.io/aramakisai/aramakisai-cms@$(cat digests/digest-runner)"
+            echo "MIGRATE_IMAGE=ghcr.io/aramakisai/aramakisai-cms-migrate@$(cat digests/digest-migrator)"
+          } >> "$GITHUB_ENV"
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/254413599528/locations/global/workloadIdentityPools/${{ env.WIF_POOL }}/providers/github
+          service_account: ${{ env.DEPLOYER_SA }}@${{ env.GCP_PROJECT }}.iam.gserviceaccount.com
+
+      - name: Update migrate job image
+        run: gcloud run jobs update "$MIGRATE_JOB" --image "$MIGRATE_IMAGE" --project "$GCP_PROJECT" --region "$GCP_REGION"
+
+      - name: Run migrate job
+        run: gcloud run jobs execute "$MIGRATE_JOB" --wait --project "$GCP_PROJECT" --region "$GCP_REGION"
+
+      # 直前のステップが失敗すれば実行されない。トラフィックは旧リビジョンのまま残る
+      - name: Deploy service
+        run: gcloud run deploy "$CMS_SERVICE" --image "$RUNNER_IMAGE" --labels commit-sha=${{ github.sha }} --project "$GCP_PROJECT" --region "$GCP_REGION"
