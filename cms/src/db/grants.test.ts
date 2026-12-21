@@ -25,13 +25,15 @@ describe('buildGrantStatements', () => {
     ])
   })
 
-  it('reader が複数なら各ロールに SELECT を付ける', () => {
+  it('reader が複数なら各ロールにスキーマの USAGE と SELECT を付ける', () => {
     const sql = buildGrantStatements('rt', ['r1', 'r2'])
     expect(sql.slice(5)).toEqual([
+      'GRANT USAGE ON SCHEMA public TO "r1"',
       'GRANT SELECT ON ALL TABLES IN SCHEMA public TO "r1"',
       'ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO "r1"',
       'GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO "r1"',
       'ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON SEQUENCES TO "r1"',
+      'GRANT USAGE ON SCHEMA public TO "r2"',
       'GRANT SELECT ON ALL TABLES IN SCHEMA public TO "r2"',
       'ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO "r2"',
       'GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO "r2"',
