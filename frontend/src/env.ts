@@ -6,11 +6,14 @@ export const env = createEnv({
     NEXT_PUBLIC_CMS_URL: z.string().url(),
     NEXT_PUBLIC_SITE_URL: z.string().url(),
     NEXT_PUBLIC_GA_MEASUREMENT_ID: z.string().optional(),
+    NEXT_PUBLIC_CMS_MEDIA_RELAY: z.string().optional(),
   },
   runtimeEnv: {
     NEXT_PUBLIC_CMS_URL: process.env.NEXT_PUBLIC_CMS_URL,
     NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
     NEXT_PUBLIC_GA_MEASUREMENT_ID:
       process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID || undefined,
+    NEXT_PUBLIC_CMS_MEDIA_RELAY:
+      process.env.NEXT_PUBLIC_CMS_MEDIA_RELAY || undefined,
   },
 });

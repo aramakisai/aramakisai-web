@@ -253,7 +253,7 @@ jobs:
       - name: Build (staging env, inlined by Infisical; Directus URL forced to prod for read-only preview data)
         # PR プレビューはアクセス制御されたプレビュー環境として扱い、開発用フェーズ切替 UI (要件 7-5) を有効にする。
         # 実在しない測定 ID を渡すのは、e2e で dataLayer を読むため。本番の ID だと実行委員の閲覧が本番プロパティに混ざる。
-        run: infisical run --token="$INFISICAL_TOKEN" --projectId="$INFISICAL_PROJECT_ID" --env=staging -- env NEXT_PUBLIC_CMS_URL=https://cms-dev.aramakisai.com NEXT_PUBLIC_ENABLE_PHASE_OVERRIDE=true NEXT_PUBLIC_GA_MEASUREMENT_ID=G-PREVIEW000 pnpm exec opennextjs-cloudflare build
+        run: infisical run --token="$INFISICAL_TOKEN" --projectId="$INFISICAL_PROJECT_ID" --env=staging -- env NEXT_PUBLIC_CMS_URL=https://cms-dev.aramakisai.com NEXT_PUBLIC_CMS_MEDIA_RELAY=1 NEXT_PUBLIC_ENABLE_PHASE_OVERRIDE=true NEXT_PUBLIC_GA_MEASUREMENT_ID=G-PREVIEW000 pnpm exec opennextjs-cloudflare build
 
       - name: Write Workers secrets file (staging)
         # 値は echo しない。未設定なら KeyError でステップを失敗させてデプロイを止める。
@@ -480,6 +480,8 @@ jobs:
         env:
           NEXT_PUBLIC_CMS_URL: https://cms-dev.aramakisai.com
           NEXT_PUBLIC_SITE_URL: https://dev.aramakisai.com
+          # Access 保護下の cms-dev をブラウザが直接読めないため、Worker 経由で中継する。本番ビルドには付けない。
+          NEXT_PUBLIC_CMS_MEDIA_RELAY: '1'
           # deploy-preview にも同フラグを付与している (要件 7-5)。deploy-prod には付与しない。
           NEXT_PUBLIC_ENABLE_PHASE_OVERRIDE: 'true'
 
