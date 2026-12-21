@@ -20,6 +20,8 @@ export function buildGrantStatements(runtimeRole: string, readerRoles: string[])
     `ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ${rt}`,
     `ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO ${rt}`,
     ...readerRoles.flatMap((role) => [
+      // DROP / CREATE で作り直した public には PUBLIC への既定の USAGE が無い
+      `GRANT USAGE ON SCHEMA public TO ${quote(role)}`,
       `GRANT SELECT ON ALL TABLES IN SCHEMA public TO ${quote(role)}`,
       `ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO ${quote(role)}`,
       // PG16 の pg_dump は sequence の値を読むため、表の SELECT だけでは permission denied になる
