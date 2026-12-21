@@ -499,3 +499,26 @@ describe('.github/workflows/frontend-ci.yml — e2e (staging preview) の期待�
     );
   });
 });
+
+describe('.github/workflows/frontend-ci.yml — CMS メディアの中継フラグ', () => {
+  const FLAG = 'NEXT_PUBLIC_CMS_MEDIA_RELAY';
+
+  it('プレビューと dev のビルドだけが中継を有効にする', () => {
+    const jobs = loadWorkflow().jobs;
+    expect(runCommands(jobs['deploy-preview']).join('\n')).toContain(
+      `${FLAG}=1`,
+    );
+    const devBuild = jobs['deploy-dev'].steps.find((s) =>
+      s.run?.includes('opennextjs-cloudflare build'),
+    );
+    expect(devBuild?.env?.[FLAG]).toBe('1');
+  });
+
+  it('本番を含む、それ以外のジョブには現れない', () => {
+    const jobs = loadWorkflow().jobs;
+    for (const [name, job] of Object.entries(jobs)) {
+      if (name === 'deploy-preview' || name === 'deploy-dev') continue;
+      expect(JSON.stringify(job), name).not.toContain(FLAG);
+    }
+  });
+});

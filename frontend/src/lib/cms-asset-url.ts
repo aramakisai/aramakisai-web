@@ -10,6 +10,21 @@ const GENERATED_SIZES = [
 export type ImageSizeName =
   (typeof GENERATED_SIZES)[number]['name'] | 'original';
 
+const IMAGE_SIZE_NAMES: readonly string[] = [
+  ...GENERATED_SIZES.map((size) => size.name),
+  'original',
+];
+
+export function isImageSizeName(value: string): value is ImageSizeName {
+  return IMAGE_SIZE_NAMES.includes(value);
+}
+
+/**
+ * ステージング CMS は Cloudflare Access の背後にあり、ブラウザが直接読むと
+ * ログインへ 302 されて画像が出ない。有効なビルドでは同一オリジンの中継経由にする。
+ */
+const isRelayEnabled = () => env.NEXT_PUBLIC_CMS_MEDIA_RELAY === '1';
+
 export function pickImageSize(width?: number): ImageSizeName {
   if (!width) return 'original';
   const fit = GENERATED_SIZES.find((size) => size.width >= width);
@@ -25,6 +40,7 @@ export function toAssetUrl(
   width?: number,
 ): string | null {
   if (!fileId) return null;
+  if (isRelayEnabled()) return `/cms-media/${fileId}/${pickImageSize(width)}`;
   return `${env.NEXT_PUBLIC_CMS_URL}/api/media/serve/${fileId}/${pickImageSize(width)}`;
 }
 
@@ -41,6 +57,14 @@ export function toHeroImage(image: ImageUrls): {
   src: string;
   srcSet?: string;
 } | null {
+  if (isRelayEnabled()) {
+    return {
+      src: toAssetUrl(image.id, 1920)!,
+      srcSet: image.cardUrl
+        ? `${toAssetUrl(image.id, 960)} 960w, ${toAssetUrl(image.id, 1920)} 1920w`
+        : undefined,
+    };
+  }
   const src = image.heroUrl ?? image.url;
   if (!src) {
     const fallback = toAssetUrl(image.id, 1920);
@@ -55,11 +79,13 @@ export function toHeroImage(image: ImageUrls): {
 
 /** 原本の実ファイル URL。ID のみで url が無いときは serve URL にフォールバックする */
 export function toOriginalImageUrl(image: ImageUrls): string | null {
+  if (isRelayEnabled()) return toAssetUrl(image.id);
   return image.url ? toAbsolute(image.url) : toAssetUrl(image.id);
 }
 
 /** toHeroImage と同様に実ファイル URL を直接使う。card が無い (原本が 960 未満) 場合は原本を使う */
 export function toCardImageUrl(image: ImageUrls): string | null {
+  if (isRelayEnabled()) return toAssetUrl(image.id, 960);
   const src = image.cardUrl ?? image.url;
   return src ? toAbsolute(src) : toAssetUrl(image.id, 960);
 }

@@ -55,6 +55,8 @@ export const PRE_EVENT_PUBLIC_PATHS: readonly string[] = [
 export const PRE_EVENT_PUBLIC_PREFIXES: readonly string[] = [
   '/announcements/',
   '/topics/',
+  // ページの画像要求。ゲートの rewrite 先 (HTML) を返さず、中継の応答をそのまま返す
+  '/cms-media/',
 ];
 
 /** 指定フェーズにおいて pathname が公開対象かどうかを判定する。 */
