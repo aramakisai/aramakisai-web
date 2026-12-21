@@ -76,7 +76,7 @@ describe('.github/workflows/frontend-ci.yml — deploy-preview job', () => {
     const buildIdx = commands.findIndex(
       (c) =>
         c.includes(
-          'infisical run --token="$INFISICAL_TOKEN" --projectId="$INFISICAL_PROJECT_ID" --env=staging -- env NEXT_PUBLIC_CMS_URL=https://cms.aramakisai.com',
+          'infisical run --token="$INFISICAL_TOKEN" --projectId="$INFISICAL_PROJECT_ID" --env=staging -- env NEXT_PUBLIC_CMS_URL=https://cms-dev.aramakisai.com',
         ) && c.includes('pnpm exec opennextjs-cloudflare build'),
     );
     const uploadIdx = commands.findIndex((c) =>
@@ -441,5 +441,61 @@ describe('.github/workflows/frontend-ci.yml — static assets archive', () => {
         'static-archive',
       );
     }
+  });
+});
+
+describe('.github/workflows/frontend-ci.yml — ステージング CMS の参照 (preview・dev)', () => {
+  for (const name of ['deploy-preview', 'deploy-dev']) {
+    it(`${name}: web-ci-pr の WIF で Secret Manager からサービストークンを読み、Worker secret に渡す`, () => {
+      const job = loadWorkflow().jobs[name];
+      expect(job.permissions).toMatchObject({ 'id-token': 'write' });
+      const auth = job.steps.find((s) =>
+        s.uses?.startsWith('google-github-actions/auth'),
+      );
+      expect(String(auth?.with?.workload_identity_provider)).toMatch(
+        /\/workloadIdentityPools\/web-ci-pr\/providers\/github$/,
+      );
+      const commands = runCommands(job).join('\n');
+      expect(commands).toContain('ci_CMS_DEV_ACCESS_CLIENT_ID');
+      expect(commands).toContain('ci_CMS_DEV_ACCESS_CLIENT_SECRET');
+      expect(commands).toContain('::add-mask::');
+      expect(commands).toContain('d["CMS_ACCESS_CLIENT_ID"]');
+      expect(commands).toContain('d["CMS_ACCESS_CLIENT_SECRET"]');
+    });
+  }
+
+  it('deploy-dev: ビルドの CMS の URL はステージング', () => {
+    const build = loadWorkflow().jobs['deploy-dev'].steps.find((s) =>
+      s.run?.includes('opennextjs-cloudflare build'),
+    );
+    expect(build?.env?.NEXT_PUBLIC_CMS_URL).toBe(
+      'https://cms-dev.aramakisai.com',
+    );
+  });
+
+  it('deploy-prod はサービストークンを扱わない', () => {
+    const job = loadWorkflow().jobs['deploy-prod'];
+    expect(JSON.stringify(job)).not.toContain('CMS_ACCESS_CLIENT');
+    expect(JSON.stringify(job)).not.toContain('cms-dev');
+    expect(job.permissions).not.toHaveProperty('id-token');
+  });
+});
+
+describe('.github/workflows/frontend-ci.yml — e2e (staging preview) の期待データ', () => {
+  it('preview と同じステージング CMS をサービストークン付きで読む', () => {
+    const job = loadWorkflow().jobs['e2e'];
+    expect(job.permissions).toMatchObject({ 'id-token': 'write' });
+    const auth = job.steps.find((s) =>
+      s.uses?.startsWith('google-github-actions/auth'),
+    );
+    expect(String(auth?.with?.workload_identity_provider)).toMatch(
+      /\/workloadIdentityPools\/web-ci-pr\/providers\/github$/,
+    );
+    const commands = runCommands(job).join('\n');
+    expect(commands).toContain('ci_CMS_DEV_ACCESS_CLIENT_SECRET');
+    expect(commands).toContain('::add-mask::');
+    expect(commands).toContain(
+      'NEXT_PUBLIC_CMS_URL=https://cms-dev.aramakisai.com pnpm exec playwright',
+    );
   });
 });

@@ -191,6 +191,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
+      id-token: write
     outputs:
       preview_url: ${{ steps.upload_preview.outputs.url }}
     env:
@@ -234,15 +235,34 @@ jobs:
             --plain --silent)" >> "$GITHUB_ENV"
           echo "INFISICAL_PROJECT_ID=$(python3 -c "import json;print(json.load(open('.infisical.json'))['workspaceId'])")" >> "$GITHUB_ENV"
 
+      # ステージング CMS (Cloudflare Access 保護) のサービストークンを Secret Manager から読む。
+      # 値は mask して GITHUB_ENV に置き、ビルド (静的生成時の取得) と Worker secret にだけ渡す
+      - name: Authenticate to Google Cloud (web-ci-pr)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/254413599528/locations/global/workloadIdentityPools/web-ci-pr/providers/github
+
+      - name: Read staging CMS service token
+        run: |
+          for pair in CMS_ACCESS_CLIENT_ID:ci_CMS_DEV_ACCESS_CLIENT_ID CMS_ACCESS_CLIENT_SECRET:ci_CMS_DEV_ACCESS_CLIENT_SECRET; do
+            value=$(gcloud secrets versions access latest --secret="${pair#*:}" --project=aramakisai-home-page)
+            echo "::add-mask::$value"
+            echo "${pair%%:*}=$value" >> "$GITHUB_ENV"
+          done
+
       - name: Build (staging env, inlined by Infisical; Directus URL forced to prod for read-only preview data)
         # PR プレビューはアクセス制御されたプレビュー環境として扱い、開発用フェーズ切替 UI (要件 7-5) を有効にする。
         # 実在しない測定 ID を渡すのは、e2e で dataLayer を読むため。本番の ID だと実行委員の閲覧が本番プロパティに混ざる。
-        run: infisical run --token="$INFISICAL_TOKEN" --projectId="$INFISICAL_PROJECT_ID" --env=staging -- env NEXT_PUBLIC_CMS_URL=https://cms.aramakisai.com NEXT_PUBLIC_ENABLE_PHASE_OVERRIDE=true NEXT_PUBLIC_GA_MEASUREMENT_ID=G-PREVIEW000 pnpm exec opennextjs-cloudflare build
+        run: infisical run --token="$INFISICAL_TOKEN" --projectId="$INFISICAL_PROJECT_ID" --env=staging -- env NEXT_PUBLIC_CMS_URL=https://cms-dev.aramakisai.com NEXT_PUBLIC_ENABLE_PHASE_OVERRIDE=true NEXT_PUBLIC_GA_MEASUREMENT_ID=G-PREVIEW000 pnpm exec opennextjs-cloudflare build
 
       - name: Write Workers secrets file (staging)
         # 値は echo しない。未設定なら KeyError でステップを失敗させてデプロイを止める。
         run: |
           infisical run --token="$INFISICAL_TOKEN" --projectId="$INFISICAL_PROJECT_ID" --env=staging -- python3 -c 'import json,os; json.dump({"STAMP_SIGNING_SECRET": os.environ["STAMP_SIGNING_SECRET"], "STAMP_ENV": "preview"}, open(os.environ["RUNNER_TEMP"] + "/workers-secrets.json", "w"))'
+
+      - name: Add staging CMS service token to Workers secrets file
+        run: |
+          python3 -c 'import json,os; p = os.environ["RUNNER_TEMP"] + "/workers-secrets.json"; d = json.load(open(p)); d["CMS_ACCESS_CLIENT_ID"] = os.environ["CMS_ACCESS_CLIENT_ID"]; d["CMS_ACCESS_CLIENT_SECRET"] = os.environ["CMS_ACCESS_CLIENT_SECRET"]; json.dump(d, open(p, "w"))'
 
       - name: Apply D1 migrations (dev DB)
         run: infisical run --token="$INFISICAL_TOKEN" --projectId="$INFISICAL_PROJECT_ID" --env=staging -- pnpm exec wrangler d1 migrations apply STAMP_DB --remote --env=dev
@@ -297,6 +317,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      id-token: write
     env:
       INFISICAL_UNIVERSAL_AUTH_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
       INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
@@ -352,11 +373,26 @@ jobs:
             --plain --silent)" >> "$GITHUB_ENV"
           echo "INFISICAL_PROJECT_ID=$(python3 -c "import json;print(json.load(open('.infisical.json'))['workspaceId'])")" >> "$GITHUB_ENV"
 
+      # ステージング CMS (Cloudflare Access 保護) のサービストークンを Secret Manager から読む。
+      # 値は mask して GITHUB_ENV に置き、期待データの取得 (scripts/cms-check.ts) のヘッダに使う
+      - name: Authenticate to Google Cloud (web-ci-pr)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/254413599528/locations/global/workloadIdentityPools/web-ci-pr/providers/github
+
+      - name: Read staging CMS service token
+        run: |
+          for pair in CMS_ACCESS_CLIENT_ID:ci_CMS_DEV_ACCESS_CLIENT_ID CMS_ACCESS_CLIENT_SECRET:ci_CMS_DEV_ACCESS_CLIENT_SECRET; do
+            value=$(gcloud secrets versions access latest --secret="${pair#*:}" --project=aramakisai-home-page)
+            echo "::add-mask::$value"
+            echo "${pair%%:*}=$value" >> "$GITHUB_ENV"
+          done
+
       - name: Wait for preview to become reachable
         run: infisical run --token="$INFISICAL_TOKEN" --projectId="$INFISICAL_PROJECT_ID" --env=staging -- pnpm exec tsx scripts/wait-for-preview.ts
 
       - name: Run staging preview E2E tests
-        run: infisical run --token="$INFISICAL_TOKEN" --projectId="$INFISICAL_PROJECT_ID" --env=staging -- env NEXT_PUBLIC_CMS_URL=https://cms.aramakisai.com pnpm exec playwright test --grep-invert '@local-fixture'
+        run: infisical run --token="$INFISICAL_TOKEN" --projectId="$INFISICAL_PROJECT_ID" --env=staging -- env NEXT_PUBLIC_CMS_URL=https://cms-dev.aramakisai.com pnpm exec playwright test --grep-invert '@local-fixture'
 
       - name: Upload Playwright report (trace/screenshot)
         if: failure()
@@ -382,6 +418,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      id-token: write
     env:
       INFISICAL_UNIVERSAL_AUTH_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
       INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
@@ -423,10 +460,25 @@ jobs:
             --plain --silent)" >> "$GITHUB_ENV"
           echo "INFISICAL_PROJECT_ID=$(python3 -c "import json;print(json.load(open('.infisical.json'))['workspaceId'])")" >> "$GITHUB_ENV"
 
+      # ステージング CMS (Cloudflare Access 保護) のサービストークンを Secret Manager から読む。
+      # 値は mask して GITHUB_ENV に置き、ビルド (静的生成時の取得) と Worker secret にだけ渡す
+      - name: Authenticate to Google Cloud (web-ci-pr)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/254413599528/locations/global/workloadIdentityPools/web-ci-pr/providers/github
+
+      - name: Read staging CMS service token
+        run: |
+          for pair in CMS_ACCESS_CLIENT_ID:ci_CMS_DEV_ACCESS_CLIENT_ID CMS_ACCESS_CLIENT_SECRET:ci_CMS_DEV_ACCESS_CLIENT_SECRET; do
+            value=$(gcloud secrets versions access latest --secret="${pair#*:}" --project=aramakisai-home-page)
+            echo "::add-mask::$value"
+            echo "${pair%%:*}=$value" >> "$GITHUB_ENV"
+          done
+
       - name: Build
         run: pnpm exec opennextjs-cloudflare build
         env:
-          NEXT_PUBLIC_CMS_URL: https://cms.aramakisai.com
+          NEXT_PUBLIC_CMS_URL: https://cms-dev.aramakisai.com
           NEXT_PUBLIC_SITE_URL: https://dev.aramakisai.com
           # deploy-preview にも同フラグを付与している (要件 7-5)。deploy-prod には付与しない。
           NEXT_PUBLIC_ENABLE_PHASE_OVERRIDE: 'true'
@@ -449,6 +501,10 @@ jobs:
       - name: Add staff OIDC client secret to Workers secrets file (prod)
         run: |
           infisical run --token="$INFISICAL_TOKEN" --projectId="$INFISICAL_PROJECT_ID" --env=prod -- python3 -c 'import json,os; p = os.environ["RUNNER_TEMP"] + "/workers-secrets.json"; d = json.load(open(p)); d["STAFF_OIDC_CLIENT_SECRET"] = os.environ["STAFF_OIDC_CLIENT_SECRET"]; json.dump(d, open(p, "w"))'
+
+      - name: Add staging CMS service token to Workers secrets file
+        run: |
+          python3 -c 'import json,os; p = os.environ["RUNNER_TEMP"] + "/workers-secrets.json"; d = json.load(open(p)); d["CMS_ACCESS_CLIENT_ID"] = os.environ["CMS_ACCESS_CLIENT_ID"]; d["CMS_ACCESS_CLIENT_SECRET"] = os.environ["CMS_ACCESS_CLIENT_SECRET"]; json.dump(d, open(p, "w"))'
 
       - name: Apply D1 migrations (dev)
         run: infisical run --token="$INFISICAL_TOKEN" --projectId="$INFISICAL_PROJECT_ID" --env=staging -- pnpm exec wrangler d1 migrations apply STAMP_DB --remote --env=dev
