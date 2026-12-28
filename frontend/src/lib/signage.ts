@@ -5,7 +5,6 @@ import type {
 } from '@/cms-types';
 import type { ImageUrls } from '@/lib/cms-asset-url';
 import type { Attachment, EventDay } from '@/lib/home-page-types';
-import type { ParkingResponse } from '@/lib/parking';
 import type {
   Timetable,
   TimetablePerformance,
@@ -47,7 +46,7 @@ export type SignageSlide =
   | (SlideBase & {
       readonly kind: Extract<
         CmsSignageSlide['kind'],
-        'sponsors' | 'lost_items' | 'parking' | 'timetable' | 'campus_map'
+        'sponsors' | 'lost_items' | 'timetable' | 'campus_map'
       >;
     })
   | (SlideBase & {
@@ -114,7 +113,6 @@ export interface SignageSnapshot {
   readonly timetable: Timetable;
   readonly sponsors: readonly SignageSponsor[];
   readonly lostItems: readonly SignageLostItem[];
-  readonly parking: ParkingResponse;
   /** 構内マップスライドの地図データ。エリアの取得に失敗したときは null */
   readonly campusMap: SignageCampusMap | null;
 }
@@ -247,8 +245,6 @@ export function pageCount(
       return paginateSponsors(snapshot.sponsors, measure).length;
     case 'lost_items':
       return paginateLostItems(snapshot.lostItems).length;
-    case 'parking':
-      return snapshot.parking.lots.some((l) => l.status !== null) ? 1 : 0;
     case 'timetable': {
       const today = toJstDateKey(now.toISOString());
       return snapshot.timetable.performances.some(

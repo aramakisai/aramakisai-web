@@ -2,7 +2,6 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { SignageLeftColumn } from './signage-left-column';
 import { LostItemsSlide } from './slides/lost-items';
-import { ParkingSlide } from './slides/parking-slide';
 
 vi.mock('@/lib/cms-asset-url', () => ({
   toAssetUrl: (id: string | null) => (id ? `https://cms.test/${id}` : null),
@@ -63,27 +62,5 @@ describe('待機中サイネージの文字の大きさ', () => {
       />,
     );
     expect(screen.getByText('ダンスサークル')).toHaveClass('text-[28px]');
-  });
-
-  it('駐車場の状態は32', () => {
-    render(
-      <ParkingSlide
-        now={new Date(0)}
-        parking={{
-          isEventDay: true,
-          fetchedAt: '2026-11-14T05:10:00Z',
-          lots: [
-            {
-              id: 1,
-              name: 'P5',
-              status: 'available',
-              updatedAt: '2026-11-14T05:05:00Z',
-              image: null,
-            },
-          ],
-        }}
-      />,
-    );
-    expect(screen.getByText('空き')).toHaveClass('text-[32px]');
   });
 });

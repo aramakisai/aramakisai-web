@@ -259,7 +259,6 @@ describe('SignageScreen', () => {
       sponsors: [],
       lostItems: [],
       campusMap: null,
-      parking: { isEventDay: false, fetchedAt: '', lots: [] },
     };
     render(<SignageScreen initial={initial} renderedAt={initial.serverNow} />);
     await act(() => vi.advanceTimersByTimeAsync(0));
@@ -286,7 +285,6 @@ describe('SignageScreen', () => {
       sponsors: [],
       lostItems: [],
       campusMap: null,
-      parking: { isEventDay: false, fetchedAt: '', lots: [] },
     });
     const lastOffset = () => correctedNow.mock.calls.at(-1)?.[0];
 
@@ -378,7 +376,6 @@ describe('SignageScreen', () => {
       sponsors: [],
       lostItems: [],
       campusMap: null,
-      parking: { isEventDay: false, fetchedAt: '', lots: [] },
       ...over,
     });
     const renderTrial = (snap: SignageSnapshot) => {
@@ -515,7 +512,6 @@ describe('SignageScreen', () => {
       sponsors: [],
       lostItems: [],
       campusMap: null,
-      parking: { isEventDay: false, fetchedAt: '', lots: [] },
     };
     const versioned = () =>
       vi

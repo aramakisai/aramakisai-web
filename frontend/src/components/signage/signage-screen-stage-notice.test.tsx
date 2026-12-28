@@ -100,7 +100,6 @@ describe('ステージ開始告知の組み込み', () => {
       sponsors: [],
       lostItems: [],
       campusMap: null,
-      parking: { isEventDay: false, fetchedAt: '', lots: [] },
     }) as unknown as SignageSnapshot;
   const NOTICE_TELOP = 'まもなく吹奏楽部が始まります';
   const screen = (s: SignageSnapshot) => (

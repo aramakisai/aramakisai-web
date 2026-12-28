@@ -9,7 +9,6 @@ import { getCampusMapAreas, getCampusMapPoints } from './campus-map';
 import { cms, type CmsResult } from './cms';
 import { toAttachment, toMediaId } from './cms-media';
 import { toEventDays } from './event-day';
-import { getParkingResponse } from './parking-data';
 import type {
   SignageLostItem,
   SignageSlide,
@@ -31,7 +30,18 @@ const ALL = { limit: 0 } as const;
 const ORDERED = { ...ALL, sort: ['_order'] } as const;
 const TIERS: readonly string[] = ['planA', 'planB', 'planC', 'planD'];
 
-function toSlide(doc: CmsSignageSlide): SignageSlide {
+// CMS の種別 parking は選べるが、サイネージには対応する画面が無い
+type ShownSlide = CmsSignageSlide & {
+  kind: Exclude<CmsSignageSlide['kind'], 'parking'>;
+};
+
+function isShown<T extends { readonly kind: CmsSignageSlide['kind'] }>(
+  doc: T,
+): doc is T & { kind: ShownSlide['kind'] } {
+  return doc.kind !== 'parking';
+}
+
+function toSlide(doc: ShownSlide): SignageSlide {
   const base = {
     id: doc.id,
     durationSec: doc.duration_seconds,
@@ -81,7 +91,7 @@ function toQuakeSlides(
   for (const stage of QUAKE_STAGES) {
     const ref = group.quake_slides?.[stage];
     // 展開されていない参照(ID)は enabled を判定できないので使わない
-    if (typeof ref === 'object' && ref !== null && ref.enabled)
+    if (typeof ref === 'object' && ref !== null && ref.enabled && isShown(ref))
       out[stage] = toSlide(ref);
   }
   return out;
@@ -125,7 +135,6 @@ export async function getSignageSnapshot({
     stages,
     slots,
     sponsors,
-    parking,
     quakeGroup,
     campusAreas,
     campusPoints,
@@ -146,9 +155,6 @@ export async function getSignageSnapshot({
       OPTIONS,
     ),
     getSponsors(OPTIONS),
-    metaPromise.then((m) =>
-      m.ok ? getParkingResponse({ version, siteSettings: m.value }) : m,
-    ),
     cms.findMany(
       'signage_groups',
       {
@@ -169,7 +175,6 @@ export async function getSignageSnapshot({
   if (!lostItems.ok) return lostItems;
   if (!stages.ok) return stages;
   if (!slots.ok) return slots;
-  if (!parking.ok) return parking;
   if (!sponsors.ok) return { ok: false, error: { kind: 'network', status: 0 } };
 
   // 速報グループの取得失敗は全段階を既定の文言にするだけで、スナップショット全体は失敗させない
@@ -203,6 +208,7 @@ export async function getSignageSnapshot({
       eventDays: toEventDays(meta.value.event_days),
       slides: slides.value.docs
         .filter((d) => !quakeSlideIds.has(d.id))
+        .filter(isShown)
         .map(toSlide),
       quakeSlides: toQuakeSlides(quake),
       telops: telops.value.docs.map(toTelop),
@@ -215,7 +221,6 @@ export async function getSignageSnapshot({
       lostItems: [...lostItems.value.docs]
         .sort((a, b) => Date.parse(b.found_at) - Date.parse(a.found_at))
         .map(toLostItem),
-      parking: parking.value,
       campusMap:
         campusAreas.kind === 'loaded'
           ? { areas: campusAreas.value, points: campusPoints }
@@ -231,18 +236,24 @@ export async function getPinState(): Promise<CmsResult<SignagePinState>> {
     // 未認証の読み取りは公開判定で表示対象のスライドだけに絞られる
     cms.findMany(
       'signage_slides',
-      { ...ORDERED, depth: 0, select: { id: true }, joins: { groups: false } },
+      {
+        ...ORDERED,
+        depth: 0,
+        select: { id: true, kind: true },
+        joins: { groups: false },
+      },
       { ttlSeconds: 0 },
     ),
   ]);
   if (!settings.ok) return settings;
   if (!visible.ok) return visible;
-  const visibleSlideIds = visible.value.docs.map((d) => d.id);
+  const visibleSlideIds = visible.value.docs.filter(isShown).map((d) => d.id);
   const ref = settings.value.pinned_slide;
   const slide =
     typeof ref === 'object' &&
     ref !== null &&
     ref.enabled &&
+    isShown(ref) &&
     visibleSlideIds.includes(ref.id)
       ? toSlide(ref)
       : null;

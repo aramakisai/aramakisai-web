@@ -57,7 +57,6 @@ const snapshot = {
   sponsors: [],
   lostItems: [],
   campusMap: { areas: [area(12, '第一体育館'), area(3, '広場')], points: [] },
-  parking: { isEventDay: false, fetchedAt: '', lots: [] },
 } as unknown as SignageSnapshot;
 
 function installAreaFor(mapArea: string | null) {
