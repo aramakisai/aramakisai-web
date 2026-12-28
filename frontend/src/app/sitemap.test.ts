@@ -282,8 +282,8 @@ describe('sitemap (live)', () => {
     expect(urls.filter((u) => u === `${SITE_URL}/access`)).toHaveLength(1);
   });
 
-  it('/parking を収録しない', async () => {
-    expect(urlsOf(await sitemap())).not.toContain(`${SITE_URL}/parking`);
+  it('開催前も /parking を収録する', async () => {
+    expect(urlsOf(await sitemap())).toContain(`${SITE_URL}/parking`);
   });
 });
 

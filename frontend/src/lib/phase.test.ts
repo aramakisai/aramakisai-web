@@ -80,6 +80,7 @@ describe('isPublicPath', () => {
     '/info-desk',
     '/waste',
     '/comittee',
+    '/parking',
     '/faq',
     '/sponsors/ad',
     '/sponsors/local',

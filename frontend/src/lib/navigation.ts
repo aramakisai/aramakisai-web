@@ -218,4 +218,5 @@ export const bottomNavigationItems: readonly BottomNavigationItem[] = [
   { label: 'マップ', href: '/map', icon: 'map' },
   { label: 'マイページ', href: '/mypage', icon: 'person' },
   { label: 'タイムテーブル', href: '/timetable', icon: 'calendar_clock' },
+  { label: '駐車場', href: '/parking', icon: 'parking_sign' },
 ];

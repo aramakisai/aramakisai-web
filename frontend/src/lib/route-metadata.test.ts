@@ -11,6 +11,7 @@ const ROUTES = [
   '/sponsors/ad',
   '/faq',
   '/timetable',
+  '/parking',
   '/access',
   '/mypage',
 ] as const;

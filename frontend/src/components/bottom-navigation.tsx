@@ -16,6 +16,7 @@ const INDICATOR_COLOR_CLASS: Readonly<Record<string, string>> = {
   '/map': 'bg-secondary',
   '/mypage': 'bg-accent-alt',
   '/timetable': 'bg-info',
+  '/parking': 'bg-accent',
 };
 
 export function BottomNavigation({ phase }: BottomNavigationProps) {
