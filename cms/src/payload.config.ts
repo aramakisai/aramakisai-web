@@ -15,16 +15,10 @@ import { collections } from './collections'
 import { resolvePoolConfig } from './db/connection'
 import { createPgWithPoolErrorHandler, resolveReadReplicaUrl } from './db/read-replica'
 import { isOidcEnabled, optionalEnv, requireEnv } from './env'
-import { opsParkingHealthEndpoints } from './endpoints/ops-parking-health'
-import { parkingIngestEndpoints } from './endpoints/parking-ingest'
 import { signageQuakeEndpoints } from './endpoints/signage-quake'
 import { globals } from './globals'
 import { shouldAutoRun } from './lib/jobs-autorun'
 import { purgeEdgeCache, readPurgeConfig, warnIfPurgeUnconfigured } from './lib/edge-purge'
-import { checkParkingCameras, warnIfWatchUnconfigured } from './lib/parking-camera-watch'
-import { createJudge, runJudgeParkingSnapshot, warnIfJudgeUnconfigured } from './lib/parking-judge-task'
-import type { ParkingDb } from './lib/parking-db'
-import { runIngestParkingSnapshot } from './lib/parking-ingest-task'
 import { limitedSharp } from './lib/image-limits'
 import { richTextEditorFeatures } from './lib/rich-text-editor'
 
@@ -54,11 +48,9 @@ export default buildConfig({
   globals,
   onInit: (payload) => {
     warnIfPurgeUnconfigured((message) => payload.logger.warn(message))
-    warnIfJudgeUnconfigured((message) => payload.logger.warn(message))
-    warnIfWatchUnconfigured((message) => payload.logger.warn(message))
   },
   // Authentik OIDC を認証の一次経路とする。ローカル認証は実行委員の緊急用として残す
-  endpoints: [...(isOidcEnabled() ? authentikEndpoints : []), ...signageQuakeEndpoints, ...parkingIngestEndpoints, ...opsParkingHealthEndpoints],
+  endpoints: [...(isOidcEnabled() ? authentikEndpoints : []), ...signageQuakeEndpoints],
   editor: lexicalEditor({ features: richTextEditorFeatures }),
   // 利用者は実行委員のみで英語需要がないため、言語切替を出さず ja に固定する
   i18n: {
@@ -112,64 +104,6 @@ export default buildConfig({
         handler: async ({ input }) => {
           const config = readPurgeConfig()
           if (config) await purgeEdgeCache(config, input as { files: string[]; prefixes: string[] })
-          return { output: {} }
-        },
-      },
-      {
-        slug: 'ingestParkingSnapshot',
-        retries: 0,
-        inputSchema: [
-          { name: 'cameraId', type: 'number', required: true },
-          { name: 'lot', type: 'number' },
-          { name: 'exposure', type: 'number', required: true },
-          { name: 'capturedAt', type: 'text', required: true },
-          { name: 'window', type: 'number', required: true },
-          { name: 'image', type: 'text', required: true },
-        ],
-        handler: async ({ input, req }) => {
-          await runIngestParkingSnapshot({
-            payload: req.payload as unknown as ParkingDb,
-            cameraId: input.cameraId,
-            lot: input.lot ?? null,
-            exposure: input.exposure,
-            capturedAt: input.capturedAt,
-            window: input.window,
-            image: input.image,
-          })
-          return { output: {} }
-        },
-      },
-      {
-        slug: 'judgeParkingSnapshot',
-        // Gemini の失敗は結果として画像に記録するため、ジョブとしては再試行しない
-        retries: 0,
-        inputSchema: [
-          { name: 'snapshotId', type: 'number', required: true },
-          { name: 'image', type: 'text', required: true },
-        ],
-        handler: async ({ input, req }) => {
-          const apiKey = optionalEnv('GEMINI_API_KEY')
-          await runJudgeParkingSnapshot({
-            payload: req.payload as unknown as ParkingDb,
-            snapshotId: input.snapshotId,
-            image: input.image,
-            judge: apiKey ? createJudge(apiKey) : null,
-          })
-          return { output: {} }
-        },
-      },
-      {
-        slug: 'checkParkingCameras',
-        retries: 0,
-        // 送信に失敗した通知は印を書かないため、次の分の実行で送り直される
-        schedule: [{ cron: '0 * * * * *', queue: 'default' }],
-        handler: async ({ req }) => {
-          await checkParkingCameras({
-            payload: req.payload as unknown as ParkingDb,
-            now: new Date(),
-            webhookUrl: optionalEnv('PARKING_CAMERA_DISCORD_WEBHOOK_URL'),
-            fetchImpl: fetch,
-          })
           return { output: {} }
         },
       },

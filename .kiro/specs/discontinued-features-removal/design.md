@@ -78,7 +78,7 @@
 - 撤去対象 (web リポジトリ・CMS): `cms/src/collections/` の `parking-cameras.ts`・`parking-lots.ts`・`parking-snapshots.ts`・`parking-statuses.ts` (と各テスト)、`cms/src/endpoints/` の `parking-ingest.ts`・`parking-camera-token.ts`・`ops-parking-health.ts`、`cms/src/lib/parking-*` (`parking-camera-watch.ts`・`parking-db.ts`・`parking-ingest-task.ts`・`parking-judge*.ts`・`parking-monitor.ts`)、`cms/src/components/ParkingCameraTokenField.tsx`、`payload.config.ts` のエンドポイント・ジョブ (`ingestParkingSnapshot`・`judgeParkingSnapshot`・`checkParkingCameras` のスケジュール)、`collections/index.ts`・`nav-groups.ts`・`access/policy.ts`・`access/payload-access.ts` の駐車場の記述、`globals/site-settings.ts` の `parking_monitor`、`signage-slides.ts` の種別 `parking`、`importMap.js` の該当エントリ
 - 撤去対象 (web リポジトリ・フロントエンド): `app/(site)/parking`、`app/api/parking`、`app/(fullscreen)/signage/touch/parking`、`components/parking-*`・`components/signage/slides/parking-slide.tsx`・`components/signage/touch/touch-parking-*`、`lib/parking.ts`・`lib/parking-data.ts`、および `bottom-navigation.tsx`・`primary-nav-card.tsx`・`lib/navigation.ts`・`app/sitemap.ts`・`lib/phase.ts` (`PRE_EVENT_PUBLIC_PATHS` の `/parking`)・`lib/route-metadata.ts`・`lib/analytics.ts`・`app/layout.tsx`・サイネージ系 (`slide-renderers.tsx`・`signage-touch-layer.tsx`・`lib/signage*.ts`・`signage-touch-qr.ts`) の駐車場の参照。theme-separation の移設対象からも外す
 - 移行後の構成 (infra の S-1 と、CMS のジョブを Cloud Run へ移す spec `cms-jobs-cloud-run`) に駐車場関連を持ち込まない
-- DB (第 1 段階): `payload_jobs_log`・`payload_jobs` から `task_slug` が `ingestParkingSnapshot`・`judgeParkingSnapshot`・`checkParkingCameras` の行を削除し、そのあとで `enum_payload_jobs_log_task_slug`・`enum_payload_jobs_task_slug` からこの 3 つの値を除く。Payload が自動で消すのは成功したジョブだけで、失敗・未実行の行が残っていると enum の型変換が失敗するため、行の削除を先に行う
+- DB (第 1 段階): `payload_jobs_log`・`payload_jobs` から `task_slug` が `ingestParkingSnapshot`・`judgeParkingSnapshot`・`checkParkingCameras` の行を削除し、そのあとで `enum_payload_jobs_log_task_slug`・`enum_payload_jobs_task_slug` からこの 3 つの値を除く。Payload が自動で消すのは成功したジョブだけで、失敗・未実行の行が残っていると enum の型変換が失敗するため、行の削除を先に行う。スケジュールを持つジョブが `checkParkingCameras` だけだったため、Payload のスケジューラの内部状態である `payload_jobs_stats` テーブルと `payload_jobs` の `meta` 列も同じマイグレーションで落とす。適用から新しい CMS の起動までの間は旧 CMS のジョブの投入と実行が失敗しうるため、招待メールを送っていない時間に反映する
 - DB (第 2 段階): `kind = parking` のスライドを削除してから `signage_slides` の種別 `parking` を除き、駐車場の 4 テーブルと `site_settings` の `parking_monitor` の列を落とす。行の削除は SQL で行う。コレクション定義を消した後のマイグレーションでは、Local API の `payload.delete` が未知のコレクションとして失敗するため使わない
 - 本番データの削除を伴うため、どちらの段階もマイグレーションの適用は実装とは別に承認を得る
 - 画像の削除 (本番の資源の撤去。実装・マージとは別のステップで、承認を得てから行う): 第 2 段階が本番に反映された後に、R2 `aramakisai-cms-media` と旧 Hetzner Object Storage の `payload-uploads/parking-snapshots/` を対象に、残っているオブジェクトを確かめて削除する。移行手順ではこの配下を R2 へのコピーから除いているため、移行前の画像は旧 Hetzner 側にある
@@ -175,7 +175,7 @@
 | 対象 | 変更 | 要件 |
 |------|------|------|
 | `site_settings` | `parking_monitor` を削除 | 1.3 |
-| `payload_jobs` / `payload_jobs_log` | 駐車場の 3 ジョブの行を削除し、`task_slug` の enum から 3 つの値を削除 | 1.2 |
+| `payload_jobs` / `payload_jobs_log` | 駐車場の 3 ジョブの行を削除し、`task_slug` の enum から 3 つの値を削除。`payload_jobs_stats` テーブルと `payload_jobs` の `meta` 列を削除 | 1.2 |
 | `signage_slides` | `kind` から `parking` を削除 | 1.1 |
 | `parking_cameras` / `parking_lots` / `parking_snapshots` / `parking_statuses` | コレクションを削除 | 1.3 |
 | `signage_groups` | `is_quake` と `quake_slides` の 4 列 (`quake_slides_warning_id`・`_calm_id`・`_evacuate_id`・`_cancelled_id`) とその FK・index を削除。速報グループの行 1 件を削除 | 3.3 |

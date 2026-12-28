@@ -139,13 +139,11 @@ export interface Config {
     site_settings: SiteSetting;
     signage_settings: SignageSetting;
     navigation: Navigation;
-    'payload-jobs-stats': PayloadJobsStat;
   };
   globalsSelect: {
     site_settings: SiteSettingsSelect<false> | SiteSettingsSelect<true>;
     signage_settings: SignageSettingsSelect<false> | SignageSettingsSelect<true>;
     navigation: NavigationSelect<false> | NavigationSelect<true>;
-    'payload-jobs-stats': PayloadJobsStatsSelect<false> | PayloadJobsStatsSelect<true>;
   };
   locale: null;
   widgets: {
@@ -156,9 +154,6 @@ export interface Config {
     tasks: {
       sendInvitation: TaskSendInvitation;
       purgeMediaEdgeCache: TaskPurgeMediaEdgeCache;
-      ingestParkingSnapshot: TaskIngestParkingSnapshot;
-      judgeParkingSnapshot: TaskJudgeParkingSnapshot;
-      checkParkingCameras: TaskCheckParkingCameras;
       inline: {
         input: unknown;
         output: unknown;
@@ -1005,13 +1000,7 @@ export interface PayloadJob {
     | {
         executedAt: string;
         completedAt: string;
-        taskSlug:
-          | 'inline'
-          | 'sendInvitation'
-          | 'purgeMediaEdgeCache'
-          | 'ingestParkingSnapshot'
-          | 'judgeParkingSnapshot'
-          | 'checkParkingCameras';
+        taskSlug: 'inline' | 'sendInvitation' | 'purgeMediaEdgeCache';
         taskID: string;
         input?:
           | {
@@ -1044,28 +1033,10 @@ export interface PayloadJob {
         id?: string | null;
       }[]
     | null;
-  taskSlug?:
-    | (
-        | 'inline'
-        | 'sendInvitation'
-        | 'purgeMediaEdgeCache'
-        | 'ingestParkingSnapshot'
-        | 'judgeParkingSnapshot'
-        | 'checkParkingCameras'
-      )
-    | null;
+  taskSlug?: ('inline' | 'sendInvitation' | 'purgeMediaEdgeCache') | null;
   queue?: string | null;
   waitUntil?: string | null;
   processing?: boolean | null;
-  meta?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1705,7 +1676,6 @@ export interface PayloadJobsSelect<T extends boolean = true> {
   queue?: T;
   waitUntil?: T;
   processing?: T;
-  meta?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -1937,24 +1907,6 @@ export interface Navigation {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "payload-jobs-stats".
- */
-export interface PayloadJobsStat {
-  id: number;
-  stats?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  updatedAt?: string | null;
-  createdAt?: string | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "site_settings_select".
  */
 export interface SiteSettingsSelect<T extends boolean = true> {
@@ -2069,16 +2021,6 @@ export interface NavigationSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "payload-jobs-stats_select".
- */
-export interface PayloadJobsStatsSelect<T extends boolean = true> {
-  stats?: T;
-  updatedAt?: T;
-  createdAt?: T;
-  globalType?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "collections_widget".
  */
 export interface CollectionsWidget {
@@ -2122,40 +2064,6 @@ export interface TaskPurgeMediaEdgeCache {
       | boolean
       | null;
   };
-  output?: unknown;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "TaskIngestParkingSnapshot".
- */
-export interface TaskIngestParkingSnapshot {
-  input: {
-    cameraId: number;
-    lot?: number | null;
-    exposure: number;
-    capturedAt: string;
-    window: number;
-    image: string;
-  };
-  output?: unknown;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "TaskJudgeParkingSnapshot".
- */
-export interface TaskJudgeParkingSnapshot {
-  input: {
-    snapshotId: number;
-    image: string;
-  };
-  output?: unknown;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "TaskCheckParkingCameras".
- */
-export interface TaskCheckParkingCameras {
-  input?: unknown;
   output?: unknown;
 }
 /**
