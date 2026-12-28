@@ -209,12 +209,13 @@ describe('navigationItemsByPhase', () => {
 });
 
 describe('bottomNavigationItems', () => {
-  it('マイページを含む 4 項目を表のとおりの順序・アイコンで持つ', () => {
+  it('マイページを含む 5 項目を表のとおりの順序・アイコンで持つ', () => {
     expect(bottomNavigationItems).toEqual([
       { label: '企画', href: '/exhibitions', icon: 'festival' },
       { label: 'マップ', href: '/map', icon: 'map' },
       { label: 'マイページ', href: '/mypage', icon: 'person' },
       { label: 'タイムテーブル', href: '/timetable', icon: 'calendar_clock' },
+      { label: '駐車場', href: '/parking', icon: 'parking_sign' },
     ]);
   });
 

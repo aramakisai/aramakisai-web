@@ -25,7 +25,7 @@ describe('BottomNavigation', () => {
     expect(nav).toHaveClass('lg:hidden');
   });
 
-  test('マイページを中央に、design.md の表のとおり 4 項目を順に描画する (要件 8.8)', () => {
+  test('マイページを中央に、design.md の表のとおり 5 項目を順に描画する (要件 8.8)', () => {
     render(<BottomNavigation phase="live" />);
     const links = screen.getAllByRole('link');
     const expected = [
@@ -33,6 +33,7 @@ describe('BottomNavigation', () => {
       { label: 'マップ', href: '/map' },
       { label: 'マイページ', href: '/mypage' },
       { label: 'タイムテーブル', href: '/timetable' },
+      { label: '駐車場', href: '/parking' },
     ];
     expect(links).toHaveLength(expected.length);
     expected.forEach((item, index) => {
@@ -74,6 +75,7 @@ describe('BottomNavigation', () => {
       マップ: 'bg-secondary',
       マイページ: 'bg-accent-alt',
       タイムテーブル: 'bg-info',
+      駐車場: 'bg-accent',
     };
     Object.entries(expected).forEach(([label, colorClass]) => {
       const link = screen.getByRole('link', {

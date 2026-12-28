@@ -37,6 +37,7 @@ export const PRE_EVENT_PUBLIC_PATHS: readonly string[] = [
   '/info-desk',
   '/waste',
   '/comittee',
+  '/parking',
   '/faq',
   '/sponsors/ad',
   '/sponsors/local',
