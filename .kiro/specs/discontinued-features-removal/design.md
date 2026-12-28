@@ -6,7 +6,7 @@
 
 **Users**: 実行委員、来場者 (公式サイト・サイネージの閲覧)。
 
-**Impact**: 駐車場空き情報の機能、サイネージのタッチ画面、緊急地震速報は CMS・フロントエンド・Worker から撤去する。
+**Impact**: 駐車場空き情報の機能、サイネージのタッチ画面、緊急地震速報は CMS・フロントエンド・Worker から撤去する。駐車場の `/parking` と導線は画面の枠として残す。
 
 ## Boundary Commitments
 
@@ -19,9 +19,10 @@
 - フロントエンド: Next.js 16.4.2 (`next build --webpack`)
 - CMS: Payload 3.88.0 (`@payloadcms/db-postgres`、`@payloadcms/ui`、`@payloadcms/next` 同版)、`@payloadcms/storage-s3`
 - annual-archive-rollover の 2026 年度アーカイブの manifest ができるまで、2026 年度の画面が書き出し時に読む CMS のコレクション・列・API を削除・型変更しない (追加は可)。画面の改修は main へマージしてよい
-- 駐車場の 4 コレクションと `site_settings` の `parking_monitor` の削除だけが、annual-archive-rollover の 2026 年度アーカイブの manifest に依存する
+- 駐車場の 3 コレクション (`parking_cameras`・`parking_snapshots`・`parking_statuses`) と `site_settings` の `parking_monitor` の削除だけが、annual-archive-rollover の 2026 年度アーカイブの manifest に依存する
 - 本 spec の変更を最初に main へマージする前に、annual-archive-rollover が定めるタグ `archive-base-2026` がリモートにあることを確かめる。無ければマージしない (3 つの撤去に共通)
-- 駐車場は 2026 年度アーカイブにだけ、機能ではなく画面の枠として残す。アーカイブの `/parking` は書き出した時点の静的な「非公開」の表示で、空き情報の取得・更新をしない。本体のサイトには画面も機能も残さない
+- 駐車場は 2026 年度アーカイブにだけ、機能ではなく画面の枠として残す。アーカイブの `/parking` は書き出した時点の静的な「非公開」の表示で、空き情報の取得・更新をしない
+- 本体のサイトも `/parking` を画面の枠として残す。表示は CMS の `parking_lots` の駐車場名と「非公開」だけで、空き状況・画像の取得と更新をしない。下部ナビゲーション、トップのカード、サイトマップからの導線を持つ
 
 ## Architecture
 
@@ -34,22 +35,23 @@
 | Layer | Choice / Version | Role in Feature | Notes |
 |-------|------------------|-----------------|-------|
 | Backend | Payload 3.88.0 | 既存コレクション・ジョブ・エンドポイントの撤去 | 既存パターンを踏襲 |
-| Data | Postgres 16 (Payload) | 駐車場のコレクションとサイト設定の列、サイネージのグループの速報用の列と行の削除 | |
+| Data | Postgres 16 (Payload) | 駐車場の 3 コレクションとサイト設定の列、サイネージのグループの速報用の列と行の削除 | |
 
 ## File Structure Plan
 
 ### Modified Files
 
 - `cms/src/collections/signage-slides.ts` / `cms/src/globals/site-settings.ts` — 各要件のフィールド追加・変更
-- 駐車場関連のファイル — 撤去する (対象は ParkingRemoval の節に列挙)
+- 駐車場関連のファイル — `parking_lots` と画面の枠を除いて撤去する (対象は ParkingRemoval の節に列挙)
 
 ## Requirements Traceability
 
 | Requirement | Summary | Components | Interfaces | Flows |
 |-------------|---------|------------|------------|-------|
-| 1.1 | 駐車場の空き情報を提供しない | ParkingRemoval | 経路・導線・スライド種別の削除 | 撤去 |
+| 1.1 | 駐車場の空き情報を提供しない | ParkingRemoval | 空き状況の経路・スライド種別の削除 | 撤去 |
 | 1.2 | 画像受信・判定ジョブを行わない | ParkingRemoval | エンドポイント・ジョブの削除 | 撤去 |
-| 1.3 | 駐車場のコレクションと監視時間を持たない | ParkingRemoval | 削除マイグレーション | 撤去 |
+| 1.3 | `parking_lots` を除く駐車場のコレクションと監視時間を持たない | ParkingRemoval | 削除マイグレーション | 撤去 |
+| 1.4 | `/parking` と導線を画面の枠として残す | ParkingRemoval | 駐車場名だけを読む静的な画面 | - |
 | 2.1 | タップでタッチ画面を開かない | TouchRemoval | タップの購読・タッチ層の削除 | 撤去 |
 | 2.2 | `/signage/touch/` 配下の画面を提供しない | TouchRemoval | 経路・ミドルウェアの振り分け・クロール対象の削除 | 撤去 |
 | 3.1 | 緊急地震速報を表示しない | QuakeRemoval | オーバーレイ・速報の購読・取得の削除 | 撤去 |
@@ -60,7 +62,7 @@
 
 | Component | Domain/Layer | Intent | Req Coverage | Key Dependencies (P0/P1) | Contracts |
 |-----------|--------------|--------|--------------|--------------------------|-----------|
-| ParkingRemoval | CMS + Frontend | 駐車場空き情報の機能の撤去 | 1.1, 1.2, 1.3 | タグ `archive-base-2026` (P0)、2026 年度アーカイブの manifest (P0: 第 2 段階だけ) | Batch |
+| ParkingRemoval | CMS + Frontend | 駐車場空き情報の機能の撤去と画面の枠 | 1.1, 1.2, 1.3, 1.4 | タグ `archive-base-2026` (P0)、2026 年度アーカイブの manifest (P0: 第 2 段階だけ) | Batch |
 | TouchRemoval | Frontend | サイネージのタッチ画面の撤去 | 2.1, 2.2 | タグ `archive-base-2026` (P0)、ParkingRemoval (P1: タッチ画面内の駐車場の画面は本節で消える) | Batch |
 | QuakeRemoval | CMS + Frontend | 緊急地震速報 (表示・リレー Worker・CMS の列とパネル) の撤去 | 3.1, 3.2, 3.3 | タグ `archive-base-2026` (P0)、本番の Worker・秘密値の撤去の承認 (P0) | Batch |
 
@@ -70,22 +72,23 @@
 
 | Field | Detail |
 |-------|--------|
-| Intent | 駐車場空き情報の機能 (表示・画像受信・判定ジョブ・コレクション) を撤去する |
-| Requirements | 1.1, 1.2, 1.3 |
+| Intent | 駐車場空き情報の機能 (表示・画像受信・判定ジョブ・コレクション) を撤去し、画面の枠を残す |
+| Requirements | 1.1, 1.2, 1.3, 1.4 |
 
 **Contracts**: Batch [x]
 
-- 撤去対象 (web リポジトリ・CMS): `cms/src/collections/` の `parking-cameras.ts`・`parking-lots.ts`・`parking-snapshots.ts`・`parking-statuses.ts` (と各テスト)、`cms/src/endpoints/` の `parking-ingest.ts`・`parking-camera-token.ts`・`ops-parking-health.ts`、`cms/src/lib/parking-*` (`parking-camera-watch.ts`・`parking-db.ts`・`parking-ingest-task.ts`・`parking-judge*.ts`・`parking-monitor.ts`)、`cms/src/components/ParkingCameraTokenField.tsx`、`payload.config.ts` のエンドポイント・ジョブ (`ingestParkingSnapshot`・`judgeParkingSnapshot`・`checkParkingCameras` のスケジュール)、`collections/index.ts`・`nav-groups.ts`・`access/policy.ts`・`access/payload-access.ts` の駐車場の記述、`globals/site-settings.ts` の `parking_monitor`、`signage-slides.ts` の種別 `parking`、`importMap.js` の該当エントリ
-- 撤去対象 (web リポジトリ・フロントエンド): `app/(site)/parking`、`app/api/parking`、`app/(fullscreen)/signage/touch/parking`、`components/parking-*`・`components/signage/slides/parking-slide.tsx`・`components/signage/touch/touch-parking-*`、`lib/parking.ts`・`lib/parking-data.ts`、および `bottom-navigation.tsx`・`primary-nav-card.tsx`・`lib/navigation.ts`・`app/sitemap.ts`・`lib/phase.ts` (`PRE_EVENT_PUBLIC_PATHS` の `/parking`)・`lib/route-metadata.ts`・`lib/analytics.ts`・`app/layout.tsx`・サイネージ系 (`slide-renderers.tsx`・`signage-touch-layer.tsx`・`lib/signage*.ts`・`signage-touch-qr.ts`) の駐車場の参照。theme-separation の移設対象からも外す
-- 移行後の構成 (infra の S-1 と、CMS のジョブを Cloud Run へ移す spec `cms-jobs-cloud-run`) に駐車場関連を持ち込まない
+- 撤去対象 (web リポジトリ・CMS): `cms/src/collections/` の `parking-cameras.ts`・`parking-snapshots.ts`・`parking-statuses.ts` (と各テスト)、`cms/src/endpoints/` の `parking-ingest.ts`・`parking-camera-token.ts`・`ops-parking-health.ts`、`cms/src/lib/parking-*` (`parking-camera-watch.ts`・`parking-db.ts`・`parking-ingest-task.ts`・`parking-judge*.ts`・`parking-monitor.ts`)、`cms/src/components/ParkingCameraTokenField.tsx`、`payload.config.ts` のエンドポイント・ジョブ (`ingestParkingSnapshot`・`judgeParkingSnapshot`・`checkParkingCameras` のスケジュール)、`collections/index.ts`・`nav-groups.ts`・`access/policy.ts`・`access/payload-access.ts` の撤去する 3 コレクションの記述、`globals/site-settings.ts` の `parking_monitor`、`signage-slides.ts` の種別 `parking`、`importMap.js` の該当エントリ。`parking-lots.ts` は残し、`parking_cameras` を参照する join フィールド `camera` を外す
+- 撤去対象 (web リポジトリ・フロントエンド): `app/api/parking`、`app/(fullscreen)/signage/touch/parking`、`components/parking-*`・`components/signage/slides/parking-slide.tsx`・`components/signage/touch/touch-parking-*`、`lib/parking.ts`・`lib/parking-data.ts`、および `lib/analytics.ts`・サイネージ系 (`slide-renderers.tsx`・`signage-touch-layer.tsx`・`lib/signage*.ts`・`signage-touch-qr.ts`) の駐車場の参照。theme-separation の移設対象からも外す
+- 残すもの (画面の枠): `app/(site)/parking/page.tsx` (サーバーコンポーネントだけで、`parking_lots` の駐車場名を `_order` 順に「非公開」の表示で並べる。描画方式は `/faq` と同じ)、`bottom-navigation.tsx`・`primary-nav-card.tsx`・`lib/navigation.ts`・`app/sitemap.ts`・`lib/phase.ts`・`lib/route-metadata.ts`・`app/layout.tsx` の `/parking` の導線と定義
+- 移行後の構成 (infra の S-1 と、CMS のジョブを Cloud Run へ移す spec `cms-jobs-cloud-run`) に駐車場の受信・判定を持ち込まない
 - DB (第 1 段階): `payload_jobs_log`・`payload_jobs` から `task_slug` が `ingestParkingSnapshot`・`judgeParkingSnapshot`・`checkParkingCameras` の行を削除し、そのあとで `enum_payload_jobs_log_task_slug`・`enum_payload_jobs_task_slug` からこの 3 つの値を除く。Payload が自動で消すのは成功したジョブだけで、失敗・未実行の行が残っていると enum の型変換が失敗するため、行の削除を先に行う。スケジュールを持つジョブが `checkParkingCameras` だけだったため、Payload のスケジューラの内部状態である `payload_jobs_stats` テーブルと `payload_jobs` の `meta` 列も同じマイグレーションで落とす。適用から新しい CMS の起動までの間は旧 CMS のジョブの投入と実行が失敗しうるため、招待メールを送っていない時間に反映する
-- DB (第 2 段階): `kind = parking` のスライドを削除してから `signage_slides` の種別 `parking` を除き、駐車場の 4 テーブルと `site_settings` の `parking_monitor` の列を落とす。行の削除は SQL で行う。コレクション定義を消した後のマイグレーションでは、Local API の `payload.delete` が未知のコレクションとして失敗するため使わない
+- DB (第 2 段階): `kind = parking` のスライドを削除してから `signage_slides` の種別 `parking` を除き、`parking_statuses`・`parking_cameras`・`parking_snapshots` のテーブルと `site_settings` の `parking_monitor` の列を落とす。行の削除は SQL で行う。コレクション定義を消した後のマイグレーションでは、Local API の `payload.delete` が未知のコレクションとして失敗するため使わない
 - 本番データの削除を伴うため、どちらの段階もマイグレーションの適用は実装とは別に承認を得る
 - 画像の削除 (本番の資源の撤去。実装・マージとは別のステップで、承認を得てから行う): 第 2 段階が本番に反映された後に、R2 `aramakisai-cms-media` と旧 Hetzner Object Storage の `payload-uploads/parking-snapshots/` を対象に、残っているオブジェクトを確かめて削除する。移行手順ではこの配下を R2 へのコピーから除いているため、移行前の画像は旧 Hetzner 側にある
-- `cms-schema-check.yml` が破壊的変更として検出する。`breaking-change-acknowledged` は、駐車場を参照しないフロントエンドが本番にデプロイされ安定稼働していることを確認してから付ける
+- `cms-schema-check.yml` が破壊的変更として検出する。`breaking-change-acknowledged` は、撤去するコレクションと列を参照しないフロントエンドが本番にデプロイされ安定稼働していることを確認してから付ける
 - 順序: 2 段階で出す
   - 第 1 段階 (タグの確認後すぐに main へ入れてよい): フロントエンドの撤去、CMS のジョブ・エンドポイント・`parking-camera-watch.ts` などジョブとエンドポイントだけが使う `lib/parking-*` の撤去、ジョブの行と enum のマイグレーション。残す `parking-cameras.ts` からは `parkingCameraTokenEndpoints` の import・`endpoints` の指定・`ParkingCameraTokenField` のトークン欄を外す。`site-settings.ts` が使う `parking-monitor.ts` は残す
-  - 第 2 段階 (2026 年度アーカイブの manifest ができ、第 1 段階のフロントエンドが本番で安定稼働した後): 4 コレクション・`parking_monitor`・`parking-monitor.ts`・種別 `parking` と、`collections/index.ts`・`nav-groups.ts`・`access/*` の駐車場の記述を撤去し、第 2 段階のマイグレーションを出す。アーカイブの `/parking` は、画面の枠を書き出すときにこれらを読む
+  - 第 2 段階 (2026 年度アーカイブの manifest ができ、第 1 段階のフロントエンドが本番で安定稼働した後): 3 コレクション・`parking_monitor`・`parking-monitor.ts`・種別 `parking` と、`collections/index.ts`・`nav-groups.ts`・`access/*` の 3 コレクションの記述を撤去し、`parking-lots.ts` の join フィールド `camera` を外して、第 2 段階のマイグレーションを出す。アーカイブの `/parking` は、画面の枠を書き出すときにこれらを読む
 - 文書と秘密値: `docs/cms-operations.md` の駐車場カメラの節と環境変数の記述、`.kiro/steering/product.md`・`.kiro/steering/tech.md` の駐車場の記述を、対象のコードを撤去する段階で同時に直す。Infisical `prod` の `GEMINI_API_KEY`・`OPS_PARKING_HEALTH_TOKEN` は、第 1 段階が本番で安定稼働し、ほかの利用が無いことを確かめた後に、承認を得て削除する
 
 #### TouchRemoval
@@ -114,7 +117,7 @@
   - `components/primary-nav-card.tsx` の `DESTINATIONS`・`PRIMARY_NAV_DESTINATIONS`・`THEME_COLORS` (トップページと共有)
   - 通常画面の部品 (`signage-bus-info`・`signage-clock`・`signage-parts`・`signage-telop`・`use-qr-src`・`cross-fade` など)
   - `app/(fullscreen)/signage/layout.tsx` の `user-select` の無効化 (サイネージ全体に効く)
-  - 公開の駐車場ページの部品 (`parking-row`・`lib/parking`・`lib/event-day`) は要件 1 の撤去で扱う
+  - 駐車場の部品 (`parking-row`・`lib/parking`) は要件 1 の撤去で扱う。`lib/event-day` は残す
 - ParkingRemoval との境界: タッチ画面の中の駐車場の画面 (`touch/parking`・`touch-parking-card`・`touch-parking-list`、`/api/parking` の取得) は本節でまとめて消える。ParkingRemoval の撤去対象のうち同じファイルは、どちらの節で先に消えても足りるようにする
 - DB・infra・本番の資源への変更は無い
 - 順序: frontend のみの変更で、CMS・マイグレーションとの前後関係は無い。`(fullscreen)/signage` は annual-archive-rollover のアーカイブの書き出し対象から外れているため、manifest を待つ必要は無い
@@ -177,7 +180,8 @@
 | `site_settings` | `parking_monitor` を削除 | 1.3 |
 | `payload_jobs` / `payload_jobs_log` | 駐車場の 3 ジョブの行を削除し、`task_slug` の enum から 3 つの値を削除。`payload_jobs_stats` テーブルと `payload_jobs` の `meta` 列を削除 | 1.2 |
 | `signage_slides` | `kind` から `parking` を削除 | 1.1 |
-| `parking_cameras` / `parking_lots` / `parking_snapshots` / `parking_statuses` | コレクションを削除 | 1.3 |
+| `parking_cameras` / `parking_snapshots` / `parking_statuses` | コレクションを削除 | 1.3 |
+| `parking_lots` | 残す。join フィールド `camera` を外す | 1.3, 1.4 |
 | `signage_groups` | `is_quake` と `quake_slides` の 4 列 (`quake_slides_warning_id`・`_calm_id`・`_evacuate_id`・`_cancelled_id`) とその FK・index を削除。速報グループの行 1 件を削除 | 3.3 |
 | 速報グループだけに属するスライド・テロップ | 行を削除 (削除の順序は QuakeRemoval の節の DB を参照) | 3.3 |
 
@@ -185,7 +189,8 @@
 
 ## Testing Strategy
 
-- Frontend: 駐車場の経路・導線が残っていないこと (sitemap・ナビゲーション)
+- Frontend: `/parking` が駐車場名を `_order` 順に「非公開」で表示し、0 件と取得失敗の表示を持ち、`/api/parking` を呼ばないこと
+- Frontend: `/parking` の導線があること (sitemap・下部ナビゲーション・トップのカード)
 - Frontend: `/signage/touch/` 配下がクロール対象・ルート分類・ミドルウェアに残っていないこと。サイネージ画面のタップで何も起きないこと
 - Frontend: サイネージ画面が速報の購読をせず、巡回に速報用のスライドが混ざらないこと
 - CMS: 駐車場の 3 ジョブの行が `payload_jobs`・`payload_jobs_log` に残っている DB に第 1 段階のマイグレーションを適用しても成功し、ほかのジョブの行が残ること (CI の空の DB では検出できない)
