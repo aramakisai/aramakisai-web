@@ -21,7 +21,7 @@
 - annual-archive-rollover の 2026 年度アーカイブの manifest ができるまで、2026 年度の画面が書き出し時に読む CMS のコレクション・列・API を削除・型変更しない (追加は可)。画面の改修は main へマージしてよい
 - 駐車場の 3 コレクション (`parking_cameras`・`parking_snapshots`・`parking_statuses`) と `site_settings` の `parking_monitor` の削除だけが、annual-archive-rollover の 2026 年度アーカイブの manifest に依存する
 - 本 spec の変更を最初に main へマージする前に、annual-archive-rollover が定めるタグ `archive-base-2026` がリモートにあることを確かめる。無ければマージしない (3 つの撤去に共通)
-- 駐車場は 2026 年度アーカイブにだけ、機能ではなく画面の枠として残す。アーカイブの `/parking` は書き出した時点の静的な「非公開」の表示で、空き情報の取得・更新をしない
+- 駐車場は 2026 年度アーカイブに、機能ではなく画面の枠として残す。アーカイブの `/parking` は書き出した時点の静的な「非公開」の表示で、空き情報の取得・更新をしない
 - 本体のサイトも `/parking` を画面の枠として残す。表示は CMS の `parking_lots` の駐車場名と「非公開」だけで、空き状況・画像の取得と更新をしない。下部ナビゲーション、トップのカード、サイトマップからの導線を持つ
 
 ## Architecture
