@@ -812,17 +812,16 @@ describe.skipIf(!hasDatabase)('学生団体ロールの access control', () => {
       }
     });
 
-    it('緊急地震速報のスライドは巡回・固定に出ず、未認証でも読める', async () => {
+    it('緊急地震速報のスライドは巡回・固定に出ず、未認証では読めない', async () => {
       const a = await slide('quake-vis-a');
       const q = await slide('quake-vis-q');
       const [qg] = (await payload.find({ collection: 'signage_groups', where: { is_quake: { equals: true } }, depth: 0, ...ov })).docs;
       try {
         await payload.update({ collection: 'signage_groups', id: qg.id, data: { slides: [q.id] }, ...ov });
-        // 「すべて」が表示中でも、段階のスライドは取得できる(巡回の一覧からの除外はフロントが行う)
-        expect(await publicIds()).toEqual(expect.arrayContaining([a.id, q.id]));
+        expect(await publicIds()).toContain(a.id);
+        expect(await publicIds()).not.toContain(q.id);
         await setAllVisible(false);
-        expect(await publicIds()).toContain(q.id);
-        expect(await publicIds()).not.toContain(a.id);
+        expect(await publicIds()).not.toContain(q.id);
 
         const exec = await asUser(executive.id);
         await setAllVisible(true);
@@ -834,10 +833,6 @@ describe.skipIf(!hasDatabase)('学生団体ロールの access control', () => {
         // 固定中のスライドを緊急地震速報のグループに足すと固定が外れる
         await payload.update({ collection: 'signage_groups', id: qg.id, data: { slides: [q.id, a.id] }, ...ov });
         expect(await pinned()).toBeNull();
-
-        // 無効なスライドは緊急地震速報の所属でも読めない
-        await payload.update({ collection: 'signage_slides', id: q.id, data: { enabled: false }, ...ov });
-        expect(await publicIds()).not.toContain(q.id);
       } finally {
         await payload.update({ collection: 'signage_groups', id: qg.id, data: { slides: [] }, ...ov }).catch(() => null);
         await cleanup([a, q], []);

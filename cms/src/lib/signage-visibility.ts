@@ -97,10 +97,7 @@ export async function visibleFilter(
   return idsFilter(await loadVisibleIds(payload, collection, req));
 }
 
-/**
- * 未認証・学生団体の読み取りの条件。表示対象に加え、緊急地震速報のグループの所属(有効なもの)も読める。
- * スナップショットが段階のスライドを取得するのに必要で、巡回の一覧からはフロント側で除く
- */
+/** 未認証・学生団体の読み取りの条件 */
 export function publicFilter(
   payload: Reader,
   collection: MemberCollection,
@@ -121,9 +118,5 @@ async function computePublicFilter(
   collection: MemberCollection,
   req?: Partial<PayloadRequest>,
 ): Promise<Where> {
-  const key = KEY[collection];
-  const { enabledIds, groups } = await loadMembersAndGroups(payload, collection, req);
-  const quake = quakeMembers(groups, key);
-  const readable = new Set([...visibleMemberIds(enabledIds, groups, key), ...enabledIds.filter((id) => quake.has(id))]);
-  return idsFilter([...readable]);
+  return idsFilter(await loadVisibleIds(payload, collection, req));
 }

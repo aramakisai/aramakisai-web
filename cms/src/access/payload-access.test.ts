@@ -64,20 +64,19 @@ describe('accessFor の読み取り', () => {
 });
 
 describe('accessFor の読み取り(緊急地震速報)', () => {
-  it('未認証のスライド読み取りは、表示対象に加えて緊急地震速報のグループの有効な所属も通す', async () => {
+  it('未認証のスライド読み取りは、緊急地震速報のグループの所属は「すべて」が表示中でも通さない', async () => {
     const find = vi
       .fn()
       .mockResolvedValueOnce({ docs: [{ id: 1 }, { id: 2 }, { id: 3 }] })
       .mockResolvedValueOnce({
         docs: [
           { id: 8, is_all: true, visible: true, slides: [] },
-          { id: 9, is_quake: true, visible: false, slides: [2, 7] },
+          { id: 9, is_quake: true, visible: false, slides: [2] },
         ],
       });
     const req = { user: null, payload: { find } } as unknown as PayloadRequest;
-    // 7 は無効なスライドのため有効な ID に含まれず、読めない
     expect(await accessFor('signage_slides').read({ req } as never)).toEqual({
-      and: [{ enabled: { equals: true } }, { id: { in: [1, 3, 2] } }],
+      and: [{ enabled: { equals: true } }, { id: { in: [1, 3] } }],
     });
   });
 });
