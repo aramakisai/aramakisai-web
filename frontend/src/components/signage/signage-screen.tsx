@@ -16,7 +16,7 @@ import {
 } from '@/lib/signage';
 import { withPin } from '@/lib/signage-pin';
 import { parseQuakePayload } from '@/lib/signage-quake';
-import { noticeTelops, stageStartNotices } from '@/lib/signage-stage-notice';
+import { stageStartNotices } from '@/lib/signage-stage-notice';
 import { clockOffsetMs, useCorrectedNow } from '@/lib/signage-time';
 import { useCanvasLayout } from '@/lib/signage-viewport';
 import {
@@ -38,9 +38,7 @@ import { SignagePortraitHeader } from './signage-portrait-header';
 import { SignagePortraitInfo } from './signage-portrait-info';
 import { SignageQuakeOverlay } from './signage-quake-overlay';
 import { SignageTelop } from './signage-telop';
-import { SignageTouchLayer } from './signage-touch-layer';
 import { SignageTrialOverlay } from './signage-trial-overlay';
-import { useTouchSession } from './use-touch-session';
 import { SLIDE_RENDERERS } from './slide-renderers';
 
 export interface SignageScreenProps {
@@ -137,10 +135,6 @@ export function SignageScreen({
   const quake = parseQuakePayload(useSignageFeature(channel, 'quake', realNow));
   const measure = useSponsorMeasure();
   const pinned = data !== null && pinnedEntries(data, now, measure).length > 0;
-  const session = useTouchSession({
-    quakeActive: quake?.active ?? false,
-    pinned,
-  });
   const notices = data && !pinned ? stageStartNotices(data.timetable, now) : [];
   const entries = data ? buildPlaylist(data, now, measure) : [];
   const current = slideAt(entries, now.getTime());
@@ -165,7 +159,6 @@ export function SignageScreen({
         <div
           ref={rootRef}
           className="fixed inset-0 overflow-hidden bg-background"
-          onPointerDown={() => session.tap(orientation)}
         >
           <div
             data-orientation={orientation}
@@ -215,21 +208,6 @@ export function SignageScreen({
               neighbors={
                 entry ? animatedNeighbors(entries, entry.key) : undefined
               }
-            />
-            <SignageTouchLayer
-              session={session}
-              now={now}
-              eventDays={eventDays}
-              rows={rows}
-              boards={boards}
-              telops={
-                notices.length > 0
-                  ? noticeTelops(notices)
-                  : (data?.telops ?? [])
-              }
-              offsetMs={trialOffsetMs}
-              trialShiftMs={trialShiftMs}
-              installArea={installArea}
             />
             {quake?.active && (
               <SignageQuakeOverlay

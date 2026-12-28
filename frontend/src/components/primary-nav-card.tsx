@@ -10,9 +10,6 @@ export const THEME_COLORS = tailwindConfig.theme?.extend?.colors as Record<
 export type PrimaryNavDestination =
   'exhibitions' | 'map' | 'timetable' | 'parking';
 
-// HP トップのカードには出さない。サイネージのタッチ操作画面だけが使う
-export type SignageNavDestination = PrimaryNavDestination | 'topics';
-
 export interface DestinationConfig {
   readonly href: string;
   readonly icon: string;
@@ -23,7 +20,7 @@ export interface DestinationConfig {
 // href は lib/navigation.ts の bottomNavigationItems と同じパス (/timetable, /parking は
 // 別 spec が実装するまで 404)。色は bottom-navigation.tsx の INDICATOR_COLOR_CLASS と同じ割当
 export const DESTINATIONS: Readonly<
-  Record<SignageNavDestination, DestinationConfig>
+  Record<PrimaryNavDestination, DestinationConfig>
 > = {
   exhibitions: {
     href: '/exhibitions',
@@ -48,12 +45,6 @@ export const DESTINATIONS: Readonly<
     icon: 'parking_sign',
     label: '駐車場空き情報',
     color: 'accent',
-  },
-  topics: {
-    href: '/topics',
-    icon: 'newspaper',
-    label: 'トピック',
-    color: 'warning',
   },
 };
 

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@/lib/cms', () => ({ cms: {} }));
 vi.mock('@/env', () => ({
@@ -146,6 +146,19 @@ describe('SignageScreen', () => {
       <SignageScreen initial={null} renderedAt="2026-11-14T00:00:00Z" />,
     );
     expect(container.textContent).not.toContain('いまのステージ');
+  });
+
+  it('画面をタップしても何も起きない', async () => {
+    viewport = { width: 1600, height: 900 };
+    const { container } = render(
+      <SignageScreen initial={null} renderedAt="2026-11-14T00:00:00Z" />,
+    );
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    const root = container.firstElementChild!;
+    const before = root.innerHTML;
+    fireEvent.pointerDown(root);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(root.innerHTML).toBe(before);
   });
 
   describe('バス発車案内', () => {

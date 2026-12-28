@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isTouchClockMessage, trialShiftMs } from './signage-trial';
+import { trialShiftMs } from './signage-trial';
 
 describe('trialShiftMs', () => {
   const DAYS = ['2026-11-14T10:00:00+09:00', '2026-11-15T10:00:00+09:00'];
@@ -28,24 +28,5 @@ describe('trialShiftMs', () => {
   it('実時刻の JST 日付が開催日なら null', () => {
     // 2026-11-14T16:00Z は JST で 11-15 01:00 = 2日目
     expect(trialShiftMs(trial, DAYS, '2026-11-14T16:00:00Z')).toBeNull();
-  });
-});
-
-describe('isTouchClockMessage', () => {
-  it.each([
-    [{ type: 'signage-touch-clock', trialShiftMs: 3600000 }],
-    [{ type: 'signage-touch-clock', trialShiftMs: null }],
-  ])('正しい型は true', (m) => {
-    expect(isTouchClockMessage(m)).toBe(true);
-  });
-
-  it.each([
-    [{ type: 'signage-touch-path', trialShiftMs: 1 }],
-    [{ type: 'signage-touch-clock', trialShiftMs: '3' }],
-    [{ type: 'signage-touch-clock' }],
-    [null],
-    ['signage-touch-clock'],
-  ])('別 type や不正値は false', (m) => {
-    expect(isTouchClockMessage(m)).toBe(false);
   });
 });

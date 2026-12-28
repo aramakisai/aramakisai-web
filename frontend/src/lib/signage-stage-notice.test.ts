@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  noticeTelops,
   stageStartNotices,
   STAGE_NOTICE_LEAD_MS,
 } from './signage-stage-notice';
@@ -106,22 +105,5 @@ describe('stageStartNotices', () => {
 
   it('リードは3分', () => {
     expect(STAGE_NOTICE_LEAD_MS).toBe(180_000);
-  });
-});
-
-describe('noticeTelops', () => {
-  it('IDは出演枠IDの負数、チップはステージ名、本文は「まもなく〇〇が始まります」、対象は来場者', () => {
-    const n = stageStartNotices(
-      tt([perf(7, 1, '10:00:00', 'バンド')]),
-      at('09:58:00'),
-    );
-    expect(noticeTelops(n)).toEqual([
-      {
-        id: -7,
-        audience: 'visitor',
-        target: 'A',
-        body: 'まもなくバンドが始まります',
-      },
-    ]);
   });
 });

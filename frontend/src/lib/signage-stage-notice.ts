@@ -1,4 +1,3 @@
-import type { SignageTelopItem } from './signage';
 import { stagesWithPerformances, type Timetable } from './timetable';
 
 export const STAGE_NOTICE_LEAD_MS = 3 * 60 * 1000;
@@ -39,15 +38,4 @@ export function stageStartNotices(
           startAt: p.slot.startAt,
         })),
   );
-}
-
-export function noticeTelops(
-  notices: readonly StageStartNotice[],
-): readonly SignageTelopItem[] {
-  return notices.map((n) => ({
-    id: -n.performanceId,
-    audience: 'visitor',
-    target: n.stageName,
-    body: `まもなく${n.name}が始まります`,
-  }));
 }

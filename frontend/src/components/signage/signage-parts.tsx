@@ -1,5 +1,5 @@
 import { env } from '@/env';
-import { buildOfficialSiteQrUrl } from '@/lib/signage-touch-qr';
+import { buildOfficialSiteQrUrl } from '@/lib/signage-official-qr';
 import { BLANK_IMAGE, useQrSrc } from './use-qr-src';
 import { CrossFade } from '../cross-fade';
 import { formatEventDayTime } from '@/lib/event-day';
