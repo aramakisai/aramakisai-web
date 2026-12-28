@@ -62,9 +62,6 @@ export interface GaEventMap {
       };
   exhibition_search: { readonly item_count: number };
   location_map: GaResult<'fallback' | 'recenter'>;
-  parking:
-    | GaResult<'initial_missing' | 'poll_fail'>
-    | { readonly result: 'stale'; readonly item_count: number };
   timetable: GaResult<'date_corrected'>;
   motion: GaResult<'reduce' | 'full'>;
   image_viewer: GaResult<'open'>;

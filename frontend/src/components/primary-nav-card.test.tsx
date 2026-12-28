@@ -30,21 +30,14 @@ const EXPECTED: Record<
     icon: 'calendar_clock',
     color: 'info',
   },
-  parking: {
-    href: '/parking',
-    label: '駐車場空き情報',
-    icon: 'parking_sign',
-    color: 'accent',
-  },
 };
 
 describe('PrimaryNavCard', () => {
-  it('lists all 4 destinations', () => {
+  it('lists all 3 destinations', () => {
     expect(PRIMARY_NAV_DESTINATIONS).toEqual([
       'exhibitions',
       'map',
       'timetable',
-      'parking',
     ]);
   });
 
@@ -114,16 +107,15 @@ describe('PrimaryNavCard', () => {
 });
 
 describe('PrimaryNavGrid', () => {
-  it('renders all 4 destinations as a 2 columns (SP) / 4 columns (PC) grid', () => {
+  it('renders all 3 destinations as a 2 columns (SP) / 3 columns (PC) grid', () => {
     const { container } = render(<PrimaryNavGrid />);
 
     const links = screen.getAllByRole('link');
-    expect(links).toHaveLength(4);
+    expect(links).toHaveLength(3);
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '/exhibitions',
       '/map',
       '/timetable',
-      '/parking',
     ]);
 
     expect(container.firstChild).toHaveClass(

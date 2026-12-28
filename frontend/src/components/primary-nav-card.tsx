@@ -7,8 +7,7 @@ export const THEME_COLORS = tailwindConfig.theme?.extend?.colors as Record<
   string
 >;
 
-export type PrimaryNavDestination =
-  'exhibitions' | 'map' | 'timetable' | 'parking';
+export type PrimaryNavDestination = 'exhibitions' | 'map' | 'timetable';
 
 export interface DestinationConfig {
   readonly href: string;
@@ -17,7 +16,7 @@ export interface DestinationConfig {
   readonly color: 'primary' | 'secondary' | 'info' | 'accent' | 'warning';
 }
 
-// href は lib/navigation.ts の bottomNavigationItems と同じパス (/timetable, /parking は
+// href は lib/navigation.ts の bottomNavigationItems と同じパス (/timetable は
 // 別 spec が実装するまで 404)。色は bottom-navigation.tsx の INDICATOR_COLOR_CLASS と同じ割当
 export const DESTINATIONS: Readonly<
   Record<PrimaryNavDestination, DestinationConfig>
@@ -40,19 +39,12 @@ export const DESTINATIONS: Readonly<
     label: 'タイムテーブル',
     color: 'info',
   },
-  parking: {
-    href: '/parking',
-    icon: 'parking_sign',
-    label: '駐車場空き情報',
-    color: 'accent',
-  },
 };
 
 export const PRIMARY_NAV_DESTINATIONS: readonly PrimaryNavDestination[] = [
   'exhibitions',
   'map',
   'timetable',
-  'parking',
 ];
 
 export interface PrimaryNavCardProps {
@@ -73,9 +65,9 @@ export function PrimaryNavCard({ destination }: PrimaryNavCardProps) {
       {/* Google Fonts の CSS が非レイヤーで .material-symbols-sharp に font-size: 24px を当てるため、@layer utilities の通常クラスでは負ける */}
       <MaterialIcon name={icon} sizeClassName="text-[64px]! lg:text-[72px]!" />
       {/*
-        「タイムテーブル」「駐車場空き情報」(7 文字) は lg (160px 幅、余白 20px) では
+        「タイムテーブル」(7 文字) は lg (160px 幅、余白 20px) では
         18px はおろか 17px でも実測の自然幅が実効幅 120px を超え折り返す。
-        16px (SP と同じ) まで下げてはじめて両ラベルとも 1 行に収まる (実測マージン 5.75px 以上)
+        16px (SP と同じ) まで下げてはじめて 1 行に収まる (実測マージン 5.75px 以上)
       */}
       <span className="text-[16px] leading-[1.5] font-bold text-text">
         {label}
@@ -84,7 +76,7 @@ export function PrimaryNavCard({ destination }: PrimaryNavCardProps) {
   );
 }
 
-/** PC は 40px 間隔で中央揃え、SP は 2 列 × 2 行。列幅をカード幅 (171px) で止めて中央に置く */
+/** PC は 40px 間隔で中央揃え、SP は 2 列。列幅をカード幅 (171px) で止めて中央に置く */
 export function PrimaryNavGrid() {
   return (
     <div className="mx-auto grid w-full max-w-[358px] grid-cols-2 gap-4 lg:flex lg:max-w-none lg:justify-center lg:gap-10">

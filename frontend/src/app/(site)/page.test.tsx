@@ -242,7 +242,7 @@ describe('Page (開催前フェーズ)', () => {
       .map((link) => link.getAttribute('href'));
 
     for (const href of hrefs) {
-      expect(href).not.toMatch(/^\/(exhibitions|map|timetable|parking)(\/|$)/);
+      expect(href).not.toMatch(/^\/(exhibitions|map|timetable)(\/|$)/);
     }
   });
 
@@ -565,7 +565,6 @@ describe('Page (開催中フェーズ)', () => {
       '/exhibitions',
       '/map',
       '/timetable',
-      '/parking',
     ]);
   });
 
