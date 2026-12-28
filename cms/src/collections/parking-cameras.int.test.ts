@@ -157,22 +157,13 @@ describe.skipIf(!hasDatabase)('駐車場カメラの割り当てと access', () 
   it('未認証・学生団体はカメラを読めず、トークンのハッシュは実行委員の応答にも出ない', async () => {
     const { lot } = await createLot(`cam-acl-${suffix}`);
     const camera = await createCamera(`cam-acl-c-${suffix}`, lot.id);
-    const { hashCameraToken } = await import('../lib/parking-camera-token');
+    const tokenHash = `hash-${suffix}`;
     await payload.update({
       collection: 'parking_cameras',
       id: camera.id,
-      data: { token_hash: hashCameraToken('secret-token'), device_status: { rssi: -60 } },
+      data: { token_hash: tokenHash, device_status: { rssi: -60 } },
       overrideAccess: true,
     });
-
-    // 受信エンドポイントはフィールド access で誰にも読ませない token_hash を where に使って引く
-    const byHash = await payload.find({
-      collection: 'parking_cameras',
-      where: { token_hash: { equals: hashCameraToken('secret-token') } },
-      depth: 0,
-      overrideAccess: true,
-    });
-    expect(byHash.docs.map((c) => c.id)).toEqual([camera.id]);
 
     expect((await rest(`parking_cameras/${camera.id}`)).status).toBe(403);
     expect((await rest('parking_cameras')).status).toBe(403);
@@ -188,7 +179,7 @@ describe.skipIf(!hasDatabase)('駐車場カメラの割り当てと access', () 
     expect(list.status).toBe(200);
     const listBody = (await list.json()) as Any;
     expect(listBody.docs.some((c: Any) => c.id === camera.id)).toBe(true);
-    expect(JSON.stringify(listBody)).not.toContain(hashCameraToken('secret-token'));
+    expect(JSON.stringify(listBody)).not.toContain(tokenHash);
   });
 
   it('画像の判定の項目は未認証に出ず、割り当てを外す・カメラを削除すると未認証の一覧から消える', async () => {

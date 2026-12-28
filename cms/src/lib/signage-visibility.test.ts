@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { visibleMemberIds, type VisibilityGroup } from './signage-visibility';
+import { publicFilter, visibleMemberIds, type VisibilityGroup } from './signage-visibility';
 
 const all = (visible: boolean): VisibilityGroup => ({ is_all: true, visible, slides: [], telops: [] });
 const group = (visible: boolean, slides: number[], telops: number[] = []): VisibilityGroup => ({
@@ -71,5 +71,19 @@ describe('visibleMemberIds (telops)', () => {
 
   it('スライドの所属はテロップの判定に影響しない', () => {
     expect(visibleMemberIds(enabled, [all(false), group(true, [1], [])], 'telops')).toEqual([]);
+  });
+});
+
+describe('publicFilter', () => {
+  const groups = [all(true), { is_quake: true, visible: true, slides: [2], telops: [2] }];
+  const reader = {
+    find: async ({ collection }: { collection: string }) => ({
+      docs: collection === 'signage_groups' ? groups : [{ id: 1 }, { id: 2 }, { id: 3 }],
+    }),
+  } as never;
+
+  it('緊急地震速報のグループの所属は、スライドもテロップも読ませない', async () => {
+    expect(await publicFilter(reader, 'signage_slides')).toEqual({ id: { in: [1, 3] } });
+    expect(await publicFilter(reader, 'telops')).toEqual({ id: { in: [1, 3] } });
   });
 });

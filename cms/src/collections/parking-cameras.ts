@@ -1,7 +1,6 @@
 import type { CollectionAfterChangeHook, CollectionBeforeDeleteHook, CollectionConfig, Field } from 'payload';
 
 import { denyField } from '../access/payload-access';
-import { parkingCameraTokenEndpoints } from '../endpoints/parking-camera-token';
 
 /** relationship の値は depth により ID かオブジェクトで来る */
 export function relationId(value: unknown): number | string | null {
@@ -9,8 +8,7 @@ export function relationId(value: unknown): number | string | null {
   return (value as number | string | null | undefined) ?? null;
 }
 
-// 割り当てが変わる前に撮った画像は新しい割り当て先の画像として公開しない。
-// 判定中のジョブもこの NULL を見て元の割り当て先への反映をやめる
+// 割り当てが変わる前に撮った画像は新しい割り当て先の画像として公開しない
 export const detachSnapshotsOnLotChange: CollectionAfterChangeHook = async ({
   doc,
   previousDoc,
@@ -38,7 +36,7 @@ export const deleteSnapshotsBeforeDelete: CollectionBeforeDeleteHook = async ({ 
   });
 };
 
-/** 受信エンドポイント・ジョブ・稼働監視が overrideAccess で書く値。人は管理画面でも API でも書けない */
+/** 端末と判定の記録。overrideAccess でだけ書け、人は管理画面でも API でも書けない */
 const systemOwned = {
   admin: { readOnly: true },
   access: { create: denyField, update: denyField },
@@ -67,7 +65,6 @@ export const ParkingCameras: CollectionConfig = {
       'token_issued_at',
     ],
   },
-  endpoints: parkingCameraTokenEndpoints,
   hooks: {
     afterChange: [detachSnapshotsOnLotChange],
     beforeDelete: [deleteSnapshotsBeforeDelete],
@@ -89,11 +86,6 @@ export const ParkingCameras: CollectionConfig = {
       index: true,
       access: { read: denyField, create: denyField, update: denyField },
       admin: { hidden: true },
-    },
-    {
-      name: 'token',
-      type: 'ui',
-      admin: { components: { Field: './components/ParkingCameraTokenField.tsx' } },
     },
     systemDate('token_issued_at', 'トークンの発行時刻'),
     {
