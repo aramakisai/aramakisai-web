@@ -52,44 +52,34 @@ describe('SignageMain', () => {
 
 describe('SignageMain transition', () => {
   const renderers = { sponsors: () => <div data-testid="sponsors" /> };
-  const layer = (transition?: boolean) => {
+  it('フェードインのレイヤーで包む', () => {
     const { getByTestId } = render(
       <SignageMain
         entry={entry}
         snapshot={snapshot}
         now={now}
         renderers={renderers}
-        transition={transition}
       />,
     );
-    return getByTestId('sponsors').parentElement!;
-  };
-
-  it('既定ではフェードインのレイヤーで包む', () => {
-    expect(layer().classList.contains('fade-in')).toBe(true);
+    expect(
+      getByTestId('sponsors').parentElement!.classList.contains('fade-in'),
+    ).toBe(true);
   });
 
-  it('transition=false ではアニメーションを付けない', () => {
-    expect(layer(false).classList.contains('fade-in')).toBe(false);
-  });
-
-  it('スライドが切り替わると旧スライドを残して重ね、transition=false では残さない', () => {
+  it('スライドが切り替わると旧スライドを残して重ねる', () => {
     const next: PlaylistEntry = { ...entry, key: '2:0' };
-    const ui = (e: PlaylistEntry, transition: boolean) => (
+    const ui = (e: PlaylistEntry) => (
       <SignageMain
         entry={e}
         snapshot={snapshot}
         now={now}
         renderers={{ sponsors: (p) => <div>{p.entry.key}</div> }}
-        transition={transition}
       />
     );
-    const { rerender, queryByText } = render(ui(entry, true));
-    rerender(ui(next, true));
+    const { rerender, queryByText } = render(ui(entry));
+    rerender(ui(next));
     expect(queryByText('1:0')).toBeTruthy();
     expect(queryByText('2:0')).toBeTruthy();
-    rerender(ui(entry, false));
-    expect(queryByText('2:0')).toBeNull();
   });
 });
 

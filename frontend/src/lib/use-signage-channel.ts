@@ -8,7 +8,6 @@ import {
   SIGNAGE_PONG_TIMEOUT_MS,
   type SignageBroadcast,
   type SignageFeature,
-  type SignageFeaturePayloads,
   type SignagePinPayload,
 } from './signage-channel';
 
@@ -134,16 +133,4 @@ export function useSignageChannel(): SignageChannelState {
   }, []);
 
   return state;
-}
-
-/** 補正済みの now で期限切れなら undefined。他機能の部品はこれで payload を読む */
-export function useSignageFeature<F extends SignageFeature>(
-  state: SignageChannelState,
-  feature: F,
-  now: Date,
-): SignageFeaturePayloads[F] | undefined {
-  const message = state.latest[feature] as
-    Extract<SignageBroadcast, { feature: F }> | undefined;
-  if (!message || isExpired(message, now.getTime())) return undefined;
-  return message.payload as SignageFeaturePayloads[F];
 }

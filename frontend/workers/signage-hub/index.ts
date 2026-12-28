@@ -4,11 +4,9 @@ import {
   SIGNAGE_PONG,
   type SignageBroadcast,
   type SignagePinPayload,
-  type SignagePublishInput,
 } from '../../src/lib/signage-channel';
 import {
   applyAlarm,
-  applyPublish,
   emptyState,
   effectiveTargets,
   planConnect,
@@ -128,15 +126,6 @@ export class SignageHub extends DurableObject<Env> {
     );
     this.hub = plan.state;
     await this.ctx.storage.setAlarm(plan.alarmAt);
-    await this.persist();
-  }
-
-  async publish(
-    input: Exclude<SignagePublishInput, { feature: 'pin' | 'snapshot' }>,
-  ): Promise<void> {
-    const { state, broadcast } = applyPublish(this.hub, input, Date.now());
-    this.hub = state;
-    if (broadcast) this.broadcast([broadcast]);
     await this.persist();
   }
 

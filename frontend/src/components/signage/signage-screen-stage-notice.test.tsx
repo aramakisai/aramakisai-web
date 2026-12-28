@@ -76,7 +76,6 @@ describe('ステージ開始告知の組み込み', () => {
       pinnedSlideId,
       eventDays: [],
       slides: [slide],
-      quakeSlides: {},
       telops: [
         { id: 9, audience: 'visitor', target: '全体', body: 'CMSのテロップ' },
       ],
@@ -137,39 +136,5 @@ describe('ステージ開始告知の組み込み', () => {
     const { container } = render(screen(snap(null)));
     expect(count(container, 'CMSのテロップ')).toBe(1);
     expect(count(container, NOTICE_TELOP)).toBe(0);
-  });
-
-  it('地震速報のオーバーレイは告知の層より後ろの子になる', () => {
-    channel = {
-      ...channel,
-      latest: {
-        quake: {
-          kind: 'broadcast',
-          feature: 'quake',
-          payload: {
-            active: true,
-            stage: 'warning',
-            training: false,
-            source: 'p2p',
-            startedAt: NOW,
-            updatedAt: NOW,
-            observation: null,
-          },
-          expiresAt: null,
-          sentAt: NOW,
-        },
-      } as unknown as SignageChannelState['latest'],
-    };
-    const { container } = render(screen(snap(null)));
-    const kids = Array.from(
-      container.querySelector('.signage-canvas')!.children,
-    );
-    const notice = kids.findIndex((k) =>
-      k.contains(container.querySelector('[data-stage-notice]')),
-    );
-    const quake = kids.findIndex((k) => k.hasAttribute('data-quake-overlay'));
-    expect(notice).toBeGreaterThan(-1);
-    expect(quake).toBe(kids.length - 1);
-    expect(quake).toBeGreaterThan(notice);
   });
 });

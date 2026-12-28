@@ -15,14 +15,10 @@ import {
   type SignageSnapshot,
 } from '@/lib/signage';
 import { withPin } from '@/lib/signage-pin';
-import { parseQuakePayload } from '@/lib/signage-quake';
 import { stageStartNotices } from '@/lib/signage-stage-notice';
 import { clockOffsetMs, useCorrectedNow } from '@/lib/signage-time';
 import { useCanvasLayout } from '@/lib/signage-viewport';
-import {
-  useSignageChannel,
-  useSignageFeature,
-} from '@/lib/use-signage-channel';
+import { useSignageChannel } from '@/lib/use-signage-channel';
 import { ClockOffsetContext } from '@/lib/signage-time';
 import {
   SponsorMeasureContext,
@@ -36,7 +32,6 @@ import { SignageLeftColumn } from './signage-left-column';
 import { SignageMain } from './signage-main';
 import { SignagePortraitHeader } from './signage-portrait-header';
 import { SignagePortraitInfo } from './signage-portrait-info';
-import { SignageQuakeOverlay } from './signage-quake-overlay';
 import { SignageTelop } from './signage-telop';
 import { SignageTrialOverlay } from './signage-trial-overlay';
 import { SLIDE_RENDERERS } from './slide-renderers';
@@ -131,8 +126,6 @@ export function SignageScreen({
   const layout = useCanvasLayout(rootRef);
   const orientation = layout?.orientation ?? 'landscape';
   const fit = layout?.fit ?? { scale: 1, left: 0, top: 0 };
-  // 形が合わない payload は表示せず、通常の画面のままにする
-  const quake = parseQuakePayload(useSignageFeature(channel, 'quake', realNow));
   const measure = useSponsorMeasure();
   const pinned = data !== null && pinnedEntries(data, now, measure).length > 0;
   const notices = data && !pinned ? stageStartNotices(data.timetable, now) : [];
@@ -209,16 +202,6 @@ export function SignageScreen({
                 entry ? animatedNeighbors(entries, entry.key) : undefined
               }
             />
-            {quake?.active && (
-              <SignageQuakeOverlay
-                quake={quake}
-                slide={data?.quakeSlides[quake.stage] ?? null}
-                snapshot={data}
-                now={now}
-                realNow={realNow}
-                renderers={SLIDE_RENDERERS}
-              />
-            )}
             <SignageTrialOverlay trialShiftMs={trialShiftMs} />
           </div>
         </div>

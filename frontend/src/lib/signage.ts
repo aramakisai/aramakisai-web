@@ -12,7 +12,6 @@ import type {
 } from '@/lib/timetable';
 import { isPerformanceActive, stagesWithPerformances } from '@/lib/timetable';
 import type { CampusMapArea, CampusMapPoint } from './campus-map';
-import type { SignageQuakeStage } from './signage-quake';
 import { SPONSOR_PAGE_HEIGHT } from './signage-sponsor-area';
 import {
   fallbackMeasure,
@@ -105,10 +104,6 @@ export interface SignageSnapshot {
   readonly pinnedSlideId: number | null;
   readonly eventDays: readonly EventDay[];
   readonly slides: readonly SignageSlide[];
-  /** 緊急地震速報の段階ごとのスライド。巡回(slides)には含めない */
-  readonly quakeSlides: Readonly<
-    Record<SignageQuakeStage, SignageSlide | null>
-  >;
   readonly telops: readonly SignageTelopItem[];
   readonly timetable: Timetable;
   readonly sponsors: readonly SignageSponsor[];

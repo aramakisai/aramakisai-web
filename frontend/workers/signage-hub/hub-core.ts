@@ -3,7 +3,6 @@ import {
   type SignageBroadcast,
   type SignageFeature,
   type SignagePinPayload,
-  type SignagePublishInput,
 } from '../../src/lib/signage-channel';
 
 export type NotifyTarget = 'pin' | 'snapshot';
@@ -132,27 +131,6 @@ export function applyAlarm(state: HubState, input: AlarmInput): AlarmResult {
       : connections > 0
         ? now + SAFETY_DELAY_MS
         : null,
-  };
-}
-
-/** 他機能のメッセージ。期限切れなら送らず保持にも入れない(null) */
-export function applyPublish(
-  state: HubState,
-  input: SignagePublishInput,
-  now: number,
-): { state: HubState; broadcast: SignageBroadcast | null } {
-  if (isExpired(input, now)) return { state, broadcast: null };
-  const broadcast = {
-    ...input,
-    kind: 'broadcast',
-    sentAt: new Date(now).toISOString(),
-  } as SignageBroadcast;
-  return {
-    state: {
-      ...state,
-      retained: { ...state.retained, [input.feature]: broadcast },
-    },
-    broadcast,
   };
 }
 

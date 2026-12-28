@@ -1,6 +1,5 @@
 import type {
   LostItem,
-  SignageGroup,
   SignageSetting,
   SignageSlide as CmsSignageSlide,
   Telop,
@@ -18,7 +17,6 @@ import type {
   SponsorTier,
 } from './signage';
 import type { SignagePinState } from './signage-pin';
-import type { SignageQuakeStage } from './signage-quake';
 import { trialShiftMs } from './signage-trial';
 import { getSponsors, mergeSponsorLogos } from './sponsors';
 import { TIMETABLE_SLOT_SELECT, toTimetable } from './timetable';
@@ -66,37 +64,6 @@ function toSlide(doc: ShownSlide): SignageSlide {
   }
 }
 
-const QUAKE_STAGES: readonly SignageQuakeStage[] = [
-  'warning',
-  'calm',
-  'evacuate',
-  'cancelled',
-];
-
-const NO_QUAKE_SLIDES: SignageSnapshot['quakeSlides'] = {
-  warning: null,
-  calm: null,
-  evacuate: null,
-  cancelled: null,
-};
-
-function toQuakeSlides(
-  group: SignageGroup | undefined,
-): SignageSnapshot['quakeSlides'] {
-  if (!group) return NO_QUAKE_SLIDES;
-  const out = { ...NO_QUAKE_SLIDES } as Record<
-    SignageQuakeStage,
-    SignageSlide | null
-  >;
-  for (const stage of QUAKE_STAGES) {
-    const ref = group.quake_slides?.[stage];
-    // 展開されていない参照(ID)は enabled を判定できないので使わない
-    if (typeof ref === 'object' && ref !== null && ref.enabled && isShown(ref))
-      out[stage] = toSlide(ref);
-  }
-  return out;
-}
-
 function pinnedSlideId(ref: SignageSetting['pinned_slide']): number | null {
   return typeof ref === 'object' && ref !== null ? ref.id : (ref ?? null);
 }
@@ -135,7 +102,6 @@ export async function getSignageSnapshot({
     stages,
     slots,
     sponsors,
-    quakeGroup,
     campusAreas,
     campusPoints,
   ] = await Promise.all([
@@ -155,16 +121,6 @@ export async function getSignageSnapshot({
       OPTIONS,
     ),
     getSponsors(OPTIONS),
-    cms.findMany(
-      'signage_groups',
-      {
-        where: { is_quake: { equals: true } },
-        depth: 1,
-        limit: 1,
-        pagination: false,
-      },
-      OPTIONS,
-    ),
     getCampusMapAreas(),
     getCampusMapPoints(),
   ]);
@@ -176,12 +132,6 @@ export async function getSignageSnapshot({
   if (!stages.ok) return stages;
   if (!slots.ok) return slots;
   if (!sponsors.ok) return { ok: false, error: { kind: 'network', status: 0 } };
-
-  // 速報グループの取得失敗は全段階を既定の文言にするだけで、スナップショット全体は失敗させない
-  const quake = quakeGroup?.ok ? quakeGroup.value.docs[0] : undefined;
-  const quakeSlideIds = new Set(
-    (quake?.slides ?? []).map((r) => (typeof r === 'object' ? r.id : r)),
-  );
 
   const sponsorItems: SignageSponsor[] = mergeSponsorLogos(sponsors.value).map(
     (s) => ({
@@ -206,11 +156,7 @@ export async function getSignageSnapshot({
       ),
       pinnedSlideId: pinnedSlideId(settings.value.pinned_slide),
       eventDays: toEventDays(meta.value.event_days),
-      slides: slides.value.docs
-        .filter((d) => !quakeSlideIds.has(d.id))
-        .filter(isShown)
-        .map(toSlide),
-      quakeSlides: toQuakeSlides(quake),
+      slides: slides.value.docs.filter(isShown).map(toSlide),
       telops: telops.value.docs.map(toTelop),
       timetable: toTimetable({
         eventDays: meta.value.event_days,

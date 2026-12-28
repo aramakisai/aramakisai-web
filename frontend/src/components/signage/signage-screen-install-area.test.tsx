@@ -51,7 +51,6 @@ const snapshot = {
   pinnedSlideId: null,
   eventDays: [],
   slides: [],
-  quakeSlides: { warning: null, calm: null, evacuate: null, cancelled: null },
   telops: [],
   timetable: { days: [], stages: [], performances: [] },
   sponsors: [],
