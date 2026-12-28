@@ -28,7 +28,7 @@ import { runIngestParkingSnapshot } from './lib/parking-ingest-task'
 import { limitedSharp } from './lib/image-limits'
 import { richTextEditorFeatures } from './lib/rich-text-editor'
 
-// S3 未設定のローカル開発ではディスク保存にフォールバックする。本番/staging は Infisical が必ず与える。
+// S3 未設定のローカル開発ではディスク保存にフォールバックする。本番/staging は Cloud Run のサービス設定が必ず与える。
 const s3Bucket = optionalEnv('S3_BUCKET')
 // docker-mailserver への接続先。infisical run --env=prod には入らないため、ローカルは常にコンソール出力になる。
 const smtpHost = optionalEnv('SMTP_HOST')
