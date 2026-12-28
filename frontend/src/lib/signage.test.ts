@@ -75,7 +75,7 @@ const lost = (id: number): SignageLostItem => ({
 const base = { durationSec: 10 } as const;
 const slide = (
   id: number,
-  kind: 'sponsors' | 'lost_items' | 'parking' | 'timetable',
+  kind: 'sponsors' | 'lost_items' | 'timetable' | 'campus_map',
   durationSec = 10,
 ): SignageSlide => ({ id, kind, durationSec });
 
@@ -87,7 +87,6 @@ function snapshot(over: Partial<SignageSnapshot> = {}): SignageSnapshot {
     pinnedSlideId: null,
     eventDays: DAYS,
     slides: [],
-    quakeSlides: { warning: null, calm: null, evacuate: null, cancelled: null },
     telops: [],
     timetable: {
       days: [],
@@ -96,14 +95,7 @@ function snapshot(over: Partial<SignageSnapshot> = {}): SignageSnapshot {
     },
     sponsors: [sponsor(1, 'planA')],
     lostItems: [lost(1)],
-    campusMap: null,
-    parking: {
-      isEventDay: true,
-      fetchedAt: '',
-      lots: [
-        { id: 1, name: 'P', status: 'available', updatedAt: null, image: null },
-      ],
-    },
+    campusMap: { areas: [], points: [] },
     ...over,
   };
 }
@@ -114,7 +106,7 @@ describe('buildPlaylist', () => {
   it('並び順どおりに展開し、鍵は slideId:page', () => {
     const list = buildPlaylist(
       snapshot({
-        slides: [slide(2, 'parking'), slide(1, 'sponsors')],
+        slides: [slide(2, 'campus_map'), slide(1, 'sponsors')],
         lostItems: [],
       }),
       NOW,
@@ -138,7 +130,7 @@ describe('buildPlaylist', () => {
       snapshot({
         pinnedSlideId: 2,
         slides: [
-          slide(1, 'parking'),
+          slide(1, 'campus_map'),
           slide(2, 'sponsors'),
           slide(3, 'lost_items'),
         ],
@@ -152,7 +144,7 @@ describe('buildPlaylist', () => {
     const list = buildPlaylist(
       snapshot({
         pinnedSlideId: 99,
-        slides: [slide(1, 'parking'), slide(2, 'sponsors')],
+        slides: [slide(1, 'campus_map'), slide(2, 'sponsors')],
         lostItems: [],
       }),
       NOW,
@@ -164,7 +156,7 @@ describe('buildPlaylist', () => {
     const list = buildPlaylist(
       snapshot({
         pinnedSlideId: 3,
-        slides: [slide(1, 'parking'), slide(3, 'lost_items')],
+        slides: [slide(1, 'campus_map'), slide(3, 'lost_items')],
         lostItems: [],
       }),
       NOW,
@@ -176,7 +168,7 @@ describe('buildPlaylist', () => {
     const list = buildPlaylist(
       snapshot({
         pinnedSlideId: 3,
-        slides: [slide(1, 'parking'), slide(3, 'lost_items')],
+        slides: [slide(1, 'campus_map'), slide(3, 'lost_items')],
         lostItems: Array.from({ length: 9 }, (_, i) => lost(i)),
       }),
       NOW,
@@ -209,20 +201,14 @@ describe('buildPlaylist', () => {
         slides: [
           slide(1, 'sponsors'),
           slide(2, 'lost_items'),
-          slide(3, 'parking'),
+          slide(3, 'campus_map'),
           slide(4, 'timetable'),
           image(5, false),
           image(6, true),
         ],
         sponsors: [],
         lostItems: [],
-        parking: {
-          isEventDay: false,
-          fetchedAt: '',
-          lots: [
-            { id: 1, name: 'P', status: null, updatedAt: null, image: null },
-          ],
-        },
+        campusMap: null,
         timetable: { days: [], stages: [], performances: [] },
       }),
       NOW,
@@ -248,7 +234,7 @@ describe('buildPlaylist', () => {
 describe('slideAt', () => {
   const entries = buildPlaylist(
     snapshot({
-      slides: [slide(1, 'parking', 10), slide(2, 'sponsors', 20)],
+      slides: [slide(1, 'campus_map', 10), slide(2, 'sponsors', 20)],
     }),
     NOW,
   ); // 周期30秒
@@ -256,7 +242,7 @@ describe('slideAt', () => {
   it('0件、表示秒数の合計0ではnull', () => {
     expect(slideAt([], 5000)).toBeNull();
     const zero = buildPlaylist(
-      snapshot({ slides: [slide(1, 'parking', 0)] }),
+      snapshot({ slides: [slide(1, 'campus_map', 0)] }),
       NOW,
     );
     expect(slideAt(zero, 5000)).toBeNull();
@@ -548,7 +534,7 @@ describe('animatedNeighbors', () => {
   const plain = (id: number): PlaylistEntry => ({
     key: `${id}:0`,
     page: 0,
-    slide: { id, durationSec: 10, kind: 'parking' },
+    slide: { id, durationSec: 10, kind: 'campus_map' },
   });
 
   it('animated が2枚連続なら互いに前後', () => {

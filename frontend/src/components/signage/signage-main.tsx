@@ -36,8 +36,6 @@ interface SignageMainProps {
   /** 試験運転中も実時刻のままにする実データの鮮度判定用。省略時は now */
   readonly realNow?: Date;
   readonly renderers: SlideRenderers;
-  /** 緊急地震速報は即時に切り替えるため false で止める */
-  readonly transition?: boolean;
   readonly notices?: readonly StageStartNotice[];
   readonly installArea?: CampusMapArea | null;
   readonly elapsedMs?: number;
@@ -66,7 +64,6 @@ export function SignageMain({
   now,
   realNow = now,
   renderers,
-  transition = true,
   notices = NO_NOTICES,
   installArea = null,
   elapsedMs,
@@ -98,7 +95,6 @@ export function SignageMain({
         {entry && snapshot && Slide ? (
           <CrossFade
             transitionKey={entry.key}
-            enabled={transition}
             className="h-full w-full"
             layerClassName="relative bg-white"
           >

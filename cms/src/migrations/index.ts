@@ -45,6 +45,7 @@ import * as migration_20261105_162724_ingest_parking_snapshot_job from './202611
 import * as migration_20261106_111953_parking_camera_judge_health from './20261106_111953_parking_camera_judge_health';
 import * as migration_20261111_134530_signage_slide_animated_logo from './20261111_134530_signage_slide_animated_logo';
 import * as migration_20261111_141522_topics_embed from './20261111_141522_topics_embed';
+import * as migration_20261228_044800_parking_jobs_removal from './20261228_044800_parking_jobs_removal';
 
 export const migrations = [
   {
@@ -281,5 +282,10 @@ export const migrations = [
     up: migration_20261111_141522_topics_embed.up,
     down: migration_20261111_141522_topics_embed.down,
     name: '20261111_141522_topics_embed'
+  },
+  {
+    up: migration_20261228_044800_parking_jobs_removal.up,
+    down: migration_20261228_044800_parking_jobs_removal.down,
+    name: '20261228_044800_parking_jobs_removal'
   },
 ];

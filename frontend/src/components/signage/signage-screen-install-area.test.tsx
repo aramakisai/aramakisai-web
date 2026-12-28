@@ -14,7 +14,6 @@ import type { SignageSnapshot } from '@/lib/signage';
 const seen = vi.hoisted(() => ({
   main: [] as Record<string, unknown>[],
   header: [] as Record<string, unknown>[],
-  touch: [] as Record<string, unknown>[],
 }));
 vi.mock('./signage-main', () => ({
   SignageMain: (p: Record<string, unknown>) => (seen.main.push(p), null),
@@ -24,9 +23,6 @@ vi.mock('./signage-portrait-header', () => ({
     seen.header.push(p),
     null
   ),
-}));
-vi.mock('./signage-touch-layer', () => ({
-  SignageTouchLayer: (p: Record<string, unknown>) => (seen.touch.push(p), null),
 }));
 vi.mock('@/lib/use-signage-channel', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/use-signage-channel')>()),
@@ -55,17 +51,15 @@ const snapshot = {
   pinnedSlideId: null,
   eventDays: [],
   slides: [],
-  quakeSlides: { warning: null, calm: null, evacuate: null, cancelled: null },
   telops: [],
   timetable: { days: [], stages: [], performances: [] },
   sponsors: [],
   lostItems: [],
   campusMap: { areas: [area(12, '第一体育館'), area(3, '広場')], points: [] },
-  parking: { isEventDay: false, fetchedAt: '', lots: [] },
 } as unknown as SignageSnapshot;
 
 function installAreaFor(mapArea: string | null) {
-  seen.main.length = seen.header.length = seen.touch.length = 0;
+  seen.main.length = seen.header.length = 0;
   render(
     <SignageScreen
       initial={snapshot}
@@ -76,7 +70,6 @@ function installAreaFor(mapArea: string | null) {
   return {
     main: seen.main.at(-1)?.installArea,
     header: seen.header.at(-1)?.installArea,
-    touch: seen.touch.at(-1)?.installArea,
   };
 }
 
@@ -95,17 +88,15 @@ describe('SignageScreen の設置エリア', () => {
     );
   });
 
-  it('実在の ID で設置エリアが決まり、3 部品に渡る', () => {
+  it('実在の ID で設置エリアが決まり、2 部品に渡る', () => {
     const r = installAreaFor('12');
     expect(r.main).toMatchObject({ id: 12, name: '第一体育館' });
     expect(r.header).toBe(r.main);
-    expect(r.touch).toBe(r.main);
   });
 
   it.each([null, 'abc', '999', '012'])('%s では設置エリア無し', (v) => {
     const r = installAreaFor(v);
     expect(r.main).toBeNull();
     expect(r.header).toBeNull();
-    expect(r.touch).toBeNull();
   });
 });

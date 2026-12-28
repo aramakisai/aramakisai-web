@@ -878,14 +878,6 @@ html[data-pl] [style*='/images/textures/'] {
   }
 }
 
-/* TouchLinkGuard が遮断したリンクに data-touch-blocked を付ける。本文と同じ見た目にする */
-a[data-touch-blocked] {
-  color: inherit;
-  text-decoration: none;
-  cursor: default;
-  pointer-events: none;
-}
-
 /*
  * 端末用 (variant="signage") の本文。サイネージの文字(24/38、見出し28/35)に揃える。
  * .rich-text-body の個別指定より詳細度を上げて上書きし、先頭要素の上余白 0 は残す

@@ -8,7 +8,6 @@ import {
   NOTIFY_DELAY_MS,
   SAFETY_DELAY_MS,
   applyAlarm,
-  applyPublish,
   effectiveTargets,
   emptyState,
   planConnect,
@@ -327,55 +326,6 @@ describe('applyAlarm: 取り直しの失敗', () => {
       connections: 1,
     });
     expect(r.broadcasts.map((b) => b.feature)).toEqual(['snapshot']);
-  });
-});
-
-describe('applyPublish', () => {
-  const feature = 'quake' as const;
-  // 型に無い機能を他機能が足した状況を再現する
-  const input = (expiresAt: string | null, n = 1) =>
-    ({ feature, payload: { n }, expiresAt }) as unknown as Parameters<
-      typeof applyPublish
-    >[1];
-
-  it('sentAt を付けて配り、機能ごとに保持を置き換える', () => {
-    const a = applyPublish(emptyState(), input(null, 1), NOW);
-    expect(a.broadcast).toMatchObject({
-      kind: 'broadcast',
-      feature,
-      sentAt: iso(NOW),
-      payload: { n: 1 },
-    });
-    const b = applyPublish(a.state, input(null, 2), NOW + 1);
-    expect(Object.keys(b.state.retained)).toEqual([feature]);
-    expect(
-      (b.state.retained as Record<string, SignageBroadcast>)[feature]?.payload,
-    ).toEqual({ n: 2 });
-  });
-
-  it('期限内なら保持して配る', () => {
-    const r = applyPublish(emptyState(), input(iso(NOW + 1000)), NOW);
-    expect(r.broadcast).not.toBeNull();
-  });
-
-  it('既に期限切れなら送らず保持もしない', () => {
-    const r = applyPublish(emptyState(), input(iso(NOW)), NOW);
-    expect(r.broadcast).toBeNull();
-    expect(r.state.retained).toEqual({});
-  });
-
-  it('期限切れの publish は同じ機能の既存の保持を消さない', () => {
-    const a = applyPublish(emptyState(), input(null, 1), NOW);
-    const b = applyPublish(a.state, input(iso(NOW - 1), 2), NOW);
-    expect(
-      (b.state.retained as Record<string, SignageBroadcast>)[feature]?.payload,
-    ).toEqual({ n: 1 });
-  });
-
-  it('他の機能の保持には触れない', () => {
-    const base = state({ retained: { pin: pinBroadcast(pinPayload([1])) } });
-    const r = applyPublish(base, input(null), NOW);
-    expect(r.state.retained.pin).toBe(base.retained.pin);
   });
 });
 

@@ -89,7 +89,7 @@ export function canRead(
   return publicRead(collection, now);
 }
 
-/** フックとエンドポイントだけが作る・消す (overrideAccess)。空き状況は駐車場の作成・削除に連動し、画像は受信とカメラの変更に連動する。 */
+/** フックとエンドポイントだけが作る・消す (overrideAccess)。空き状況は駐車場の作成・削除に連動し、画像はカメラの変更・削除に連動する。 */
 const HOOK_MANAGED = ['parking_statuses', 'parking_snapshots'] as const;
 
 export function canCreate(user: CmsUser | null, collection: string): boolean {

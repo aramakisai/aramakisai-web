@@ -4,7 +4,6 @@ const {
   findMany,
   findGlobal,
   getSponsors,
-  getParkingResponse,
   getCampusMapAreas,
   getCampusMapPoints,
 } = vi.hoisted(() => ({
@@ -13,7 +12,6 @@ const {
   findMany: vi.fn(),
   findGlobal: vi.fn(),
   getSponsors: vi.fn(),
-  getParkingResponse: vi.fn(),
 }));
 
 vi.mock('./cms', () => ({ cms: { findMany, findGlobal } }));
@@ -21,7 +19,6 @@ vi.mock('./sponsors', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./sponsors')>()),
   getSponsors,
 }));
-vi.mock('./parking-data', () => ({ getParkingResponse }));
 vi.mock('./campus-map', () => ({ getCampusMapAreas, getCampusMapPoints }));
 
 import {
@@ -76,10 +73,6 @@ function setup(
   });
   getCampusMapAreas.mockResolvedValue({ kind: 'loaded', value: [] });
   getCampusMapPoints.mockResolvedValue([]);
-  getParkingResponse.mockResolvedValue({
-    ok: true,
-    value: { isEventDay: false, lots: [], fetchedAt: 'x' },
-  });
 }
 
 const slide = (id: number, extra = {}) => ({
@@ -160,6 +153,15 @@ describe('getSignageSnapshot', () => {
       content1Html: '<p>a</p>',
       content2Html: '',
     });
+  });
+
+  it('種別 parking のスライドは巡回に入れない', async () => {
+    setup({
+      signage_slides: docs([slide(1), slide(2, { kind: 'parking' })]),
+    });
+    const r = await getSignageSnapshot();
+    if (!r.ok) throw new Error('failed');
+    expect(r.value.slides.map((s) => s.id)).toEqual([1]);
   });
 
   it('固定表示スライドのIDと、応答直前のサーバー時刻を返す', async () => {
@@ -289,7 +291,7 @@ describe('getSignageSnapshot', () => {
     );
   });
 
-  it('版があれば全取得・協賛・駐車場へ版を渡す', async () => {
+  it('版があれば全取得・協賛へ版を渡す', async () => {
     setup();
     await getSignageSnapshot({ version: 123 });
     const opts = { ttlSeconds: SIGNAGE_TTL_SECONDS, version: 123 };
@@ -297,10 +299,6 @@ describe('getSignageSnapshot', () => {
       expect(findMany).toHaveBeenCalledWith(c, expect.anything(), opts);
     expect(findGlobal).toHaveBeenCalledWith('site_settings', {}, opts);
     expect(getSponsors).toHaveBeenCalledWith(opts);
-    expect(getParkingResponse).toHaveBeenCalledWith({
-      version: 123,
-      siteSettings: expect.anything(),
-    });
   });
 
   it('版が無ければ版を渡さない', async () => {
@@ -308,10 +306,6 @@ describe('getSignageSnapshot', () => {
     await getSignageSnapshot();
     expect(findMany).toHaveBeenCalledWith('signage_slides', expect.anything(), {
       ttlSeconds: SIGNAGE_TTL_SECONDS,
-    });
-    expect(getParkingResponse).toHaveBeenCalledWith({
-      version: undefined,
-      siteSettings: expect.anything(),
     });
   });
 
@@ -326,15 +320,12 @@ describe('getSignageSnapshot', () => {
     expect((await getSignageSnapshot()).ok).toBe(false);
   });
 
-  it('site_settings・協賛・駐車場の取得失敗は全体の失敗', async () => {
+  it('site_settings・協賛の取得失敗は全体の失敗', async () => {
     setup();
     findGlobal.mockResolvedValue(fail);
     expect((await getSignageSnapshot()).ok).toBe(false);
     setup();
     getSponsors.mockResolvedValue({ ok: false });
-    expect((await getSignageSnapshot()).ok).toBe(false);
-    setup();
-    getParkingResponse.mockResolvedValue(fail);
     expect((await getSignageSnapshot()).ok).toBe(false);
   });
 });
@@ -362,7 +353,7 @@ describe('getPinState', () => {
         limit: 0,
         sort: ['_order'],
         depth: 0,
-        select: { id: true },
+        select: { id: true, kind: true },
         joins: { groups: false },
       },
       { ttlSeconds: 0 },
@@ -381,6 +372,22 @@ describe('getPinState', () => {
     expect(r.value.slide).toBeNull();
   });
 
+  it('種別 parking のスライドは固定されていても固定なしとし、表示対象にも含めない', async () => {
+    setup(
+      {
+        signage_slides: docs([
+          { id: 7, kind: 'parking' },
+          { id: 3, kind: 'layout' },
+        ]),
+      },
+      { pinned_slide: pinned({ kind: 'parking' }) },
+    );
+    const r = await getPinState();
+    if (!r.ok) throw new Error('failed');
+    expect(r.value.slide).toBeNull();
+    expect(r.value.visibleSlideIds).toEqual([3]);
+  });
+
   it('設定の取得失敗は失敗を返す', async () => {
     setup();
     findGlobal.mockResolvedValue(fail);
@@ -397,63 +404,13 @@ function pinnedDisabled() {
   return { ...slide(7), enabled: false };
 }
 
-describe('getSignageSnapshot の緊急地震速報', () => {
-  const group = (extra = {}) => ({
-    id: 1,
-    name: '緊急地震速報',
-    is_quake: true,
-    slides: [slide(10), slide(11)],
-    quake_slides: {
-      warning: slide(10, { enabled: true }),
-      calm: slide(11, { enabled: false }),
-      evacuate: 12,
-      cancelled: null,
-    },
-    ...base,
-    ...extra,
-  });
-
-  it('所属のスライドを巡回から除き、有効な対応付けだけ段階のスライドにする', async () => {
-    setup({
-      signage_slides: docs([slide(1), slide(10), slide(11)]),
-      signage_groups: docs([group()]),
-    });
+describe('getSignageSnapshot の巡回対象', () => {
+  it('グループを読まず、API が返したスライドをすべて巡回に載せる', async () => {
+    setup({ signage_slides: docs([slide(1), slide(10)]) });
     const r = await getSignageSnapshot();
     if (!r.ok) throw new Error('failed');
-    expect(r.value.slides.map((s) => s.id)).toEqual([1]);
-    expect(r.value.quakeSlides.warning?.id).toBe(10);
-    expect(r.value.quakeSlides).toMatchObject({
-      calm: null,
-      evacuate: null,
-      cancelled: null,
-    });
-  });
-
-  it('グループが無ければ全段階が空で、巡回はそのまま', async () => {
-    setup({
-      signage_slides: docs([slide(1)]),
-      signage_groups: docs([]),
-    });
-    const r = await getSignageSnapshot();
-    if (!r.ok) throw new Error('failed');
-    expect(r.value.slides.map((s) => s.id)).toEqual([1]);
-    expect(Object.values(r.value.quakeSlides)).toEqual([
-      null,
-      null,
-      null,
-      null,
-    ]);
-  });
-
-  it('グループの取得に失敗してもスナップショットは成功し全段階が空', async () => {
-    setup({ signage_slides: docs([slide(1)]), signage_groups: fail });
-    const r = await getSignageSnapshot();
-    expect(r.ok).toBe(true);
-    if (!r.ok) return;
-    expect(r.value.slides.map((s) => s.id)).toEqual([1]);
-    expect(Object.values(r.value.quakeSlides).every((s) => s === null)).toBe(
-      true,
-    );
+    expect(r.value.slides.map((s) => s.id)).toEqual([1, 10]);
+    expect(findMany.mock.calls.map(([c]) => c)).not.toContain('signage_groups');
   });
 });
 

@@ -2,7 +2,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SignageBroadcast } from './signage-channel';
-import { useSignageChannel, useSignageFeature } from './use-signage-channel';
+import { useSignageChannel } from './use-signage-channel';
 
 class FakeWebSocket {
   static instances: FakeWebSocket[] = [];
@@ -245,26 +245,5 @@ describe('useSignageChannel', () => {
     expect(ws.closed).toBe(true);
     act(() => vi.advanceTimersByTime(60000));
     expect(count()).toBe(1);
-  });
-});
-
-describe('useSignageFeature', () => {
-  it('期限内ならその payload、期限後は undefined を返す', () => {
-    const { result } = renderHook(() => useSignageChannel());
-    act(() =>
-      last().receive(
-        pinBroadcast({ expiresAt: new Date(T0 + 1000).toISOString() }, [9]),
-      ),
-    );
-    expect(
-      useSignageFeature(result.current, 'pin', new Date(T0 + 999))
-        ?.visibleSlideIds,
-    ).toEqual([9]);
-    expect(
-      useSignageFeature(result.current, 'pin', new Date(T0 + 1000)),
-    ).toBeUndefined();
-    expect(
-      useSignageFeature(result.current, 'snapshot', new Date(T0)),
-    ).toBeUndefined();
   });
 });

@@ -9,7 +9,7 @@ import { SignageMain, type SlideRenderers } from './signage-main';
 const entry: PlaylistEntry = {
   key: '1:0',
   page: 0,
-  slide: { id: 1, durationSec: 10, kind: 'parking' },
+  slide: { id: 1, durationSec: 10, kind: 'sponsors' },
 };
 const snapshot = {} as SignageSnapshot;
 const now = new Date('2026-11-14T00:00:00Z');
@@ -22,13 +22,13 @@ describe('SignageMain', () => {
         snapshot={snapshot}
         now={now}
         renderers={{
-          parking: (p) => (
-            <div data-testid="parking">{`${p.entry.key}|${p.now.toISOString()}`}</div>
+          sponsors: (p) => (
+            <div data-testid="sponsors">{`${p.entry.key}|${p.now.toISOString()}`}</div>
           ),
         }}
       />,
     );
-    expect(screen.getByTestId('parking').textContent).toBe(
+    expect(screen.getByTestId('sponsors').textContent).toBe(
       '1:0|2026-11-14T00:00:00.000Z',
     );
   });
@@ -51,45 +51,35 @@ describe('SignageMain', () => {
 });
 
 describe('SignageMain transition', () => {
-  const renderers = { parking: () => <div data-testid="parking" /> };
-  const layer = (transition?: boolean) => {
+  const renderers = { sponsors: () => <div data-testid="sponsors" /> };
+  it('フェードインのレイヤーで包む', () => {
     const { getByTestId } = render(
       <SignageMain
         entry={entry}
         snapshot={snapshot}
         now={now}
         renderers={renderers}
-        transition={transition}
       />,
     );
-    return getByTestId('parking').parentElement!;
-  };
-
-  it('既定ではフェードインのレイヤーで包む', () => {
-    expect(layer().classList.contains('fade-in')).toBe(true);
+    expect(
+      getByTestId('sponsors').parentElement!.classList.contains('fade-in'),
+    ).toBe(true);
   });
 
-  it('transition=false ではアニメーションを付けない', () => {
-    expect(layer(false).classList.contains('fade-in')).toBe(false);
-  });
-
-  it('スライドが切り替わると旧スライドを残して重ね、transition=false では残さない', () => {
+  it('スライドが切り替わると旧スライドを残して重ねる', () => {
     const next: PlaylistEntry = { ...entry, key: '2:0' };
-    const ui = (e: PlaylistEntry, transition: boolean) => (
+    const ui = (e: PlaylistEntry) => (
       <SignageMain
         entry={e}
         snapshot={snapshot}
         now={now}
-        renderers={{ parking: (p) => <div>{p.entry.key}</div> }}
-        transition={transition}
+        renderers={{ sponsors: (p) => <div>{p.entry.key}</div> }}
       />
     );
-    const { rerender, queryByText } = render(ui(entry, true));
-    rerender(ui(next, true));
+    const { rerender, queryByText } = render(ui(entry));
+    rerender(ui(next));
     expect(queryByText('1:0')).toBeTruthy();
     expect(queryByText('2:0')).toBeTruthy();
-    rerender(ui(entry, false));
-    expect(queryByText('2:0')).toBeNull();
   });
 });
 
@@ -104,7 +94,7 @@ describe('SignageHeadingChip', () => {
 });
 
 describe('SignageMain 告知の層', () => {
-  const renderers = { parking: () => <div data-testid="parking" /> };
+  const renderers = { sponsors: () => <div data-testid="sponsors" /> };
   const n = (id: number): StageStartNotice => ({
     performanceId: id,
     name: `出演${id}`,
@@ -135,7 +125,7 @@ describe('SignageMain 告知の層', () => {
   it('告知があればスライドを残したまま、その後の子として層を重ねる', () => {
     const { container, getByTestId } = render(ui([n(1)]));
     const main = container.querySelector('.signage-main')!;
-    expect(getByTestId('parking')).toBeTruthy();
+    expect(getByTestId('sponsors')).toBeTruthy();
     expect(main.lastElementChild).toBe(layer(container));
     expect(layer(container)!.dataset.leaving).toBe('false');
   });
@@ -203,7 +193,6 @@ describe('SignageMain 現在地ラベル', () => {
     'campus_map',
     'sponsors',
     'lost_items',
-    'parking',
     'timetable',
   ] as const;
   const renderKind = (
@@ -242,7 +231,6 @@ describe('SignageMain 現在地ラベル', () => {
     ['campus_map', 'top-[27px]'],
     ['sponsors', 'top-[27px]'],
     ['lost_items', 'top-[27px]'],
-    ['parking', 'top-[27px]'],
     ['timetable', 'top-[27px]'],
   ] as const)('%s の上端は %s', (kind, top) => {
     renderKind(kind, area);
@@ -250,12 +238,12 @@ describe('SignageMain 現在地ラベル', () => {
   });
 
   it('縦型のメイン枠では描かない', () => {
-    renderKind('parking', area);
+    renderKind('sponsors', area);
     expect(label()).toHaveClass('portrait:hidden');
   });
 
   it('設置エリアが無ければ出さない', () => {
-    renderKind('parking');
+    renderKind('sponsors');
     expect(screen.queryByText('現在地')).toBeNull();
   });
 
@@ -267,7 +255,7 @@ describe('SignageMain 現在地ラベル', () => {
         snapshot={snapshot}
         now={now}
         renderers={{
-          parking: (p) => (seen.push(p.installAreaId), null),
+          sponsors: (p) => (seen.push(p.installAreaId), null),
         }}
         installArea={area}
       />,

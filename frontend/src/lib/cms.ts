@@ -211,7 +211,7 @@ async function requestUncached<T>(
 }
 
 // `__edge=1` は Cloudflare のキャッシュルールがエッジで 60 秒キャッシュする目印。
-// 即時反映が要るサイネージ・駐車場の取得には付けない
+// 即時反映が要るサイネージの取得には付けない
 function withQuery(path: string, query: string, edge?: boolean): string {
   const q = edge ? (query ? `${query}&__edge=1` : '__edge=1') : query;
   return q ? `${path}?${q}` : path;

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@/lib/cms', () => ({ cms: {} }));
 vi.mock('@/env', () => ({
@@ -148,6 +148,19 @@ describe('SignageScreen', () => {
     expect(container.textContent).not.toContain('いまのステージ');
   });
 
+  it('画面をタップしても何も起きない', async () => {
+    viewport = { width: 1600, height: 900 };
+    const { container } = render(
+      <SignageScreen initial={null} renderedAt="2026-11-14T00:00:00Z" />,
+    );
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    const root = container.firstElementChild!;
+    const before = root.innerHTML;
+    fireEvent.pointerDown(root);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(root.innerHTML).toBe(before);
+  });
+
   describe('バス発車案内', () => {
     it('その日の時刻表から方面ごとの次の便を出し、リアルタイム情報の遅れを反映する', () => {
       busRealtime = {
@@ -168,57 +181,31 @@ describe('SignageScreen', () => {
     });
   });
 
-  describe('緊急地震速報のオーバーレイ', () => {
-    const quakeChannel = (payload: unknown): SignageChannelState => ({
+  it('速報の broadcast が届いても通常の画面のまま', () => {
+    channel = {
       ...CHANNEL_IDLE,
       latest: {
         quake: {
           kind: 'broadcast',
           feature: 'quake',
-          payload,
+          payload: {
+            active: true,
+            stage: 'warning',
+            training: false,
+            source: 'p2p',
+            startedAt: '2026-11-14T00:00:00Z',
+            updatedAt: '2026-11-14T00:00:00Z',
+            observation: null,
+          },
           expiresAt: null,
           sentAt: '2026-11-14T00:00:00Z',
         },
       } as unknown as SignageChannelState['latest'],
-    });
-    const active = {
-      active: true,
-      stage: 'warning',
-      training: false,
-      source: 'p2p',
-      startedAt: '2026-11-14T00:00:00Z',
-      updatedAt: '2026-11-14T00:00:00Z',
-      observation: null,
     };
-    const renderScreen = () =>
-      render(
-        <SignageScreen initial={null} renderedAt="2026-11-14T00:00:00Z" />,
-      );
-
-    it('表示中だけ、スナップショットが無くてもキャンバスの最後の子として既定の文言で出す', () => {
-      channel = quakeChannel(active);
-      const { container } = renderScreen();
-      const canvas = container.querySelector<HTMLElement>('.signage-canvas')!;
-      const overlay = canvas.lastElementChild as HTMLElement;
-      expect(overlay.hasAttribute('data-quake-overlay')).toBe(true);
-      expect(overlay.textContent).toContain('頭を守ってください');
-    });
-
-    it('解除・形が合わない・未受信では出さない', () => {
-      for (const payload of [
-        { active: false },
-        { ...active, stage: 'unknown' },
-        'x',
-      ]) {
-        channel = quakeChannel(payload);
-        const { container, unmount } = renderScreen();
-        expect(container.querySelector('[data-quake-overlay]')).toBeNull();
-        unmount();
-      }
-      channel = CHANNEL_IDLE;
-      const { container } = renderScreen();
-      expect(container.querySelector('[data-quake-overlay]')).toBeNull();
-    });
+    const { container } = render(
+      <SignageScreen initial={null} renderedAt="2026-11-14T00:00:00Z" />,
+    );
+    expect(container.textContent).not.toContain('緊急地震速報');
   });
 
   it('2分ごとに集約APIを読み、失敗しても画面は落ちない', async () => {
@@ -235,18 +222,11 @@ describe('SignageScreen', () => {
       pinnedSlideId: null,
       eventDays: [],
       slides: [],
-      quakeSlides: {
-        warning: null,
-        calm: null,
-        evacuate: null,
-        cancelled: null,
-      },
       telops: [],
       timetable: { days: [], stages: [], performances: [] },
       sponsors: [],
       lostItems: [],
       campusMap: null,
-      parking: { isEventDay: false, fetchedAt: '', lots: [] },
     };
     render(<SignageScreen initial={initial} renderedAt={initial.serverNow} />);
     await act(() => vi.advanceTimersByTimeAsync(0));
@@ -262,18 +242,11 @@ describe('SignageScreen', () => {
       pinnedSlideId: null,
       eventDays: [],
       slides: [],
-      quakeSlides: {
-        warning: null,
-        calm: null,
-        evacuate: null,
-        cancelled: null,
-      },
       telops: [],
       timetable: { days: [], stages: [], performances: [] },
       sponsors: [],
       lostItems: [],
       campusMap: null,
-      parking: { isEventDay: false, fetchedAt: '', lots: [] },
     });
     const lastOffset = () => correctedNow.mock.calls.at(-1)?.[0];
 
@@ -348,12 +321,6 @@ describe('SignageScreen', () => {
       pinnedSlideId: null,
       eventDays: [],
       slides: [],
-      quakeSlides: {
-        warning: null,
-        calm: null,
-        evacuate: null,
-        cancelled: null,
-      },
       telops: [],
       timetable: {
         days: [],
@@ -365,7 +332,6 @@ describe('SignageScreen', () => {
       sponsors: [],
       lostItems: [],
       campusMap: null,
-      parking: { isEventDay: false, fetchedAt: '', lots: [] },
       ...over,
     });
     const renderTrial = (snap: SignageSnapshot) => {
@@ -424,27 +390,7 @@ describe('SignageScreen', () => {
       expect(container.textContent).toContain('30分');
     });
 
-    it('「試験中」は試験中だけ、地震速報より後ろの最前面に出る', () => {
-      channel = {
-        ...CHANNEL_IDLE,
-        latest: {
-          quake: {
-            kind: 'broadcast',
-            feature: 'quake',
-            payload: {
-              active: true,
-              stage: 'warning',
-              training: false,
-              source: 'p2p',
-              startedAt: REAL,
-              updatedAt: REAL,
-              observation: null,
-            },
-            expiresAt: null,
-            sentAt: REAL,
-          },
-        } as unknown as SignageChannelState['latest'],
-      };
+    it('「試験中」は試験中だけ、最前面に出る', () => {
       const { container } = renderTrial(trialSnap(1_000));
       const canvas = container.querySelector<HTMLElement>('.signage-canvas')!;
       expect(canvas.lastElementChild?.textContent).toBe('試験中');
@@ -491,18 +437,11 @@ describe('SignageScreen', () => {
       pinnedSlideId: null,
       eventDays: [],
       slides: [],
-      quakeSlides: {
-        warning: null,
-        calm: null,
-        evacuate: null,
-        cancelled: null,
-      },
       telops: [],
       timetable: { days: [], stages: [], performances: [] },
       sponsors: [],
       lostItems: [],
       campusMap: null,
-      parking: { isEventDay: false, fetchedAt: '', lots: [] },
     };
     const versioned = () =>
       vi

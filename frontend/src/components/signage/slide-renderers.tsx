@@ -9,7 +9,6 @@ import { CampusMapSlide } from './slides/campus-map-slide';
 import { ImageSlide } from './slides/image';
 import { LayoutSlide } from './slides/layout';
 import { LostItemsSlide } from './slides/lost-items';
-import { ParkingSlide } from './slides/parking-slide';
 import { SponsorsSlide } from './slides/sponsors';
 import { TimetableSlide } from './slides/timetable-slide';
 import type { SlideRenderers } from './signage-main';
@@ -35,9 +34,6 @@ export const SLIDE_RENDERERS: SlideRenderers = {
     <LostItemsSlide
       items={paginateLostItems(snapshot.lostItems)[entry.page] ?? []}
     />
-  ),
-  parking: ({ snapshot, realNow }) => (
-    <ParkingSlide parking={snapshot.parking} now={realNow} />
   ),
   timetable: ({ snapshot, now }) => (
     <TimetableSlide timetable={snapshot.timetable} now={now} />
