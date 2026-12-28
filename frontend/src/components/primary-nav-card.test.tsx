@@ -56,15 +56,19 @@ describe('PrimaryNavCard', () => {
   );
 
   it.each(PRIMARY_NAV_DESTINATIONS)(
-    'sizes the %s card 160x160 on PC / 171x171 on SP with a 12px radius, 2px border and background fill',
+    'sizes the %s card 160x160 on PC / fluid square on SP with a 12px radius, 2px border and background fill',
     (destination) => {
       const expected = EXPECTED[destination];
       render(<PrimaryNavCard destination={destination} />);
 
       const link = screen.getByRole('link', { name: expected.label });
       expect(link).toHaveClass(
-        'w-[171px]',
-        'h-[171px]',
+        'w-full',
+        'aspect-square',
+        'px-0',
+        'py-2',
+        'lg:aspect-auto',
+        'lg:p-5',
         'lg:w-[160px]',
         'lg:h-[160px]',
         'rounded-xl',
@@ -77,14 +81,19 @@ describe('PrimaryNavCard', () => {
   );
 
   it.each(PRIMARY_NAV_DESTINATIONS)(
-    'sizes the %s icon 72px on PC / 64px on SP',
+    'sizes the %s icon 72px on PC / 40px on SP',
     (destination) => {
       const expected = EXPECTED[destination];
       render(<PrimaryNavCard destination={destination} />);
 
       expect(
         screen.getByTestId(`icon-${expected.icon.replace(/_/g, '-')}`),
-      ).toHaveClass('text-[64px]!', 'lg:text-[72px]!');
+      ).toHaveClass('text-[40px]!', 'lg:text-[72px]!');
+      expect(screen.getByText(expected.label)).toHaveClass(
+        'text-[12px]',
+        'min-[360px]:text-[13px]',
+        'lg:text-[16px]',
+      );
     },
   );
 
@@ -107,7 +116,7 @@ describe('PrimaryNavCard', () => {
 });
 
 describe('PrimaryNavGrid', () => {
-  it('renders all 3 destinations as a 2 columns (SP) / 3 columns (PC) grid', () => {
+  it('renders all 3 destinations as a 3 columns row', () => {
     const { container } = render(<PrimaryNavGrid />);
 
     const links = screen.getAllByRole('link');
@@ -123,8 +132,8 @@ describe('PrimaryNavGrid', () => {
       'max-w-[358px]',
       'lg:max-w-none',
       'grid',
-      'grid-cols-2',
-      'gap-4',
+      'grid-cols-3',
+      'gap-2',
       'lg:flex',
       'lg:justify-center',
       'lg:gap-10',
