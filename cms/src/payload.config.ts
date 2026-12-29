@@ -18,7 +18,6 @@ import { isOidcEnabled, optionalEnv, requireEnv } from './env'
 import { runJobsEndpoint } from './endpoints/run-jobs'
 import { signageQuakeEndpoints } from './endpoints/signage-quake'
 import { globals } from './globals'
-import { shouldAutoRun } from './lib/jobs-autorun'
 import { purgeEdgeCache, readPurgeConfig, warnIfPurgeUnconfigured } from './lib/edge-purge'
 import { limitedSharp } from './lib/image-limits'
 import { richTextEditorFeatures } from './lib/rich-text-editor'
@@ -115,12 +114,9 @@ export default buildConfig({
         },
       },
     ],
-    autoRun: [{ cron: '*/10 * * * * *' }],
     // 既定は全員 (匿名含む) に開いており、GET で誰でもジョブを実行・スケジュール処理できてしまう。
-    // 実行は worker の autoRun (Local API) だけが担う
+    // 実行は POST /api/jobs/run などのサーバー内の処理が Local API で行う
     access: { run: () => false },
-    // vitest はプロセス全体に VITEST=true を設定する。テストは payload.jobs.run() を明示的に呼ぶ
-    shouldAutoRun,
     jobsCollectionOverrides: ({ defaultJobsCollection }) => ({
       ...defaultJobsCollection,
       access: {
