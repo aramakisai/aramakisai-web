@@ -158,4 +158,18 @@ describe.skipIf(!hasDatabase)('ジョブの実行', () => {
     await first;
     expect(await row(id)).toMatchObject({ processing: false, total_tried: 0 });
   });
+
+  it('モジュールが複製されても実行中は 2 件を超えない', async () => {
+    for (let userId = 1; userId <= 6; userId++) await queue(userId);
+    vi.resetModules();
+    const first = await import('./runner');
+    vi.resetModules();
+    const second = await import('./runner');
+    expect(first.runJobs).not.toBe(second.runJobs);
+
+    await Promise.all([first.runJobs(payload, soon()), second.runJobs(payload, soon())]);
+
+    expect(maxRunning).toBe(2);
+    expect(calls.sort()).toEqual([1, 2, 3, 4, 5, 6]);
+  });
 });
