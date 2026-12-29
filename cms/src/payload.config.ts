@@ -76,6 +76,8 @@ export default buildConfig({
           // 1 通ごとの AUTH を避け、接続を使い回す。直列で足りる量なので 1 接続にする
           pool: true,
           maxConnections: 1,
+          // 未設定だと greeting 前に切断するサーバーへ無制限に再接続し、送信が終わらない
+          maxRequeues: 2,
           connectionTimeout: 10_000,
           greetingTimeout: 10_000,
           socketTimeout: 10_000,
