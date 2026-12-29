@@ -41,24 +41,26 @@ const idList = (ids: readonly number[]) =>
   );
 
 // DB プール 5 本のうち 3 本を通常のリクエストに残すため、呼び出しをまたいでプロセス全体で数える
-let freeSlots = 2;
-const waiters = new Set<() => void>();
+// 記録領域と同じく、モジュールが複製されても上限が分かれないよう globalThis に置く
+const SLOTS_KEY = Symbol.for('aramakisai.jobSlots');
+const slotGlobals = globalThis as { [SLOTS_KEY]?: { free: number; waiters: Set<() => void> } };
+const slots = (slotGlobals[SLOTS_KEY] ??= { free: 2, waiters: new Set() });
 
 function releaseSlots(count: number): void {
   if (!count) return;
-  freeSlots += count;
-  for (const wake of waiters) wake();
+  slots.free += count;
+  for (const wake of slots.waiters) wake();
 }
 
 function slotReleased(deadline: number): Promise<void> {
   return new Promise((resolve) => {
     const wake = () => {
       clearTimeout(timer);
-      waiters.delete(wake);
+      slots.waiters.delete(wake);
       resolve();
     };
     const timer = setTimeout(wake, deadline - Date.now());
-    waiters.add(wake);
+    slots.waiters.add(wake);
   });
 }
 
@@ -116,13 +118,13 @@ export async function runJobs(payload: Payload, { ids, deadline }: RunJobsOption
   const running: Promise<void>[] = [];
   try {
     while (Date.now() < deadline) {
-      if (!freeSlots) {
+      if (!slots.free) {
         await slotReleased(deadline);
         continue;
       }
       // 確保を待つ間に別の呼び出しが同じ空きを使わないよう、先に押さえる
-      const reserved = freeSlots;
-      freeSlots = 0;
+      const reserved = slots.free;
+      slots.free = 0;
       let jobs: ClaimedJob[] = [];
       try {
         jobs = await claim(payload, reserved, ids, tried);
