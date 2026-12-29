@@ -1,6 +1,6 @@
 # Implementation Plan
 
-- [ ] 1. Payload 3.88.0 のジョブ更新の接続リークを pnpm patch で直す
+- [x] 1. Payload 3.88.0 のジョブ更新の接続リークを pnpm patch で直す
   - ジョブ行の一括更新が例外で終わったとき、トランザクションを rollback してから例外を投げ直すようにする (Payload 3.94.0 の修正と同じ形)
   - 既存の `cms/patches/` の前例に倣ってパッチを置き、ワークスペースの patchedDependencies に `payload@3.88.0` を登録する。Docker ビルドでパッチが適用されることをビルドで確かめる
   - 存在しない ID に対して `runByID` を呼んだ後も `idle in transaction` の接続が増えないことを、統合テストで確かめる
