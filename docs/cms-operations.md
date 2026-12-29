@@ -94,6 +94,7 @@ S3 の接続情報 (`S3_BUCKET` 等) が未設定の場合はディスク保存�
 | `SIGNAGE_NOTIFY_URL` / `SIGNAGE_NOTIFY_ACCESS_CLIENT_ID` / `SIGNAGE_NOTIFY_ACCESS_CLIENT_SECRET` | サイネージのデータを保存したときに、サイトのWorkerの`/api/signage/notify`へ通知する。3つ揃わないと送らず、起動後の最初の保存で警告を1回出す。送信の失敗は保存を妨げない | 本番 |
 | `SIGNAGE_QUAKE_URL` / `SIGNAGE_QUAKE_TOKEN` | 緊急地震速報のリレー(Worker `aramakisai-signage-quake`)のURLと、リレーのHTTPの口へのBearerの共有秘密。管理画面のパネルの状態表示と解除が、CMSのエンドポイントを経由してリレーを呼ぶ。どちらかが欠けるとパネルは「未設定」を出す | 本番 |
 | `AUTHENTIK_ISSUER_URL` / `AUTHENTIK_CLIENT_ID` / `AUTHENTIK_CLIENT_SECRET` | Authentik OIDC | 本番 |
+| `CMS_JOBS_INVOKER` | ジョブ実行の入口 `POST /api/jobs/run` を呼べるサービスアカウントのメール。未設定 (または `CMS_PUBLIC_URL` が未設定) なら入口は 503 を返す | 本番 |
 | `CMS_CORS_ORIGINS` | CORS 許可オリジン (カンマ区切り) | 本番 |
 | `SMTP_HOST` | 招待メール送信先 (docker-mailserver)。設定時だけ SMTP アダプタを有効化する | 任意 (本番のみ設定) |
 | `NOREPLY_SMTP_PASSWORD` | 送信専用アカウント `noreply@aramakisai.com` のパスワード | `SMTP_HOST` 設定時は必須 |
@@ -113,6 +114,19 @@ SELECT reset_password_token FROM users WHERE email = '<宛先のメールアド�
 ```
 
 得られたトークンで `http://localhost:3000/admin/reset/<トークン>` を開く。
+
+## ジョブの実行
+
+招待メール (`sendInvitation`) とメディアのエッジキャッシュ purge (`purgeMediaEdgeCache`) は Payload のジョブキューで実行する。常駐の実行プロセスは無い。
+
+| 経路 | 対象 | 打ち切り |
+|---|---|---|
+| 管理画面・API のリクエスト内 | そのリクエストがキューに入れたジョブ。保存の確定後、応答を返す前に実行する | 30 秒 |
+| Cloud Scheduler (毎分) が呼ぶ `POST /api/jobs/run` | 実行予定時刻を過ぎたジョブ。10 分以上更新の無い処理中のジョブは処理前に戻してから実行する | 60 秒 |
+
+待ち時間付きのジョブ (purge は 10 秒後) と失敗したジョブは、`/api/jobs/run` が実行する。再試行は `sendInvitation` が 2 回、`purgeMediaEdgeCache` が 60 秒間隔で 8 回まで。使い切ったジョブはエラーの状態で残り、管理画面のジョブ一覧で確認できる。
+
+`/api/jobs/run` は Google の OIDC トークン (audience は `<CMS_PUBLIC_URL>/api/jobs/run`) を検証し、`CMS_JOBS_INVOKER` 以外の呼び出しを 401 にする。Payload のジョブ API (`/api/payload-jobs/run` 等) は閉じている。
 
 ## リソース実測値
 
@@ -342,7 +356,7 @@ await payload.create({
 
 アカウントを作成しただけでは招待メールは送信されない。実行委員がユーザー編集画面の「招待メールを送信」
 ボタンを押すと、フォームが保存され、その直後 (`afterChange`) にジョブキューに積まれ、
-最大 10 秒以内に送信される。作成画面でボタンを押した場合は、アカウント作成と同時に送信される
+保存のリクエストの中で送信される (「ジョブの実行」参照)。作成画面でボタンを押した場合は、アカウント作成と同時に送信される
 (ローカルは `SMTP_HOST` 未設定のためコンソール出力になる。「ローカル開発」参照)。
 送信元は `noreply@aramakisai.com`、件名は M-01、本文にパスワード設定リンク・ログイン画面の
 URLを含む。パスワード設定リンクに有効期限はない (再送すると以前のリンクは無効になる)。
