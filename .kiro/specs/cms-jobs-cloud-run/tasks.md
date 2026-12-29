@@ -7,7 +7,7 @@
   - 完了状態: `pnpm install` でパッチが適用され、上記の統合テストが通る
   - _Requirements: 4.3_
 
-- [ ] 2. 実行の部品を作る
+- [x] 2. 実行の部品を作る
 - [x] 2.1 (P) 対象ジョブを確保して実行する JobRunner を作る
   - 対象を招待メールとメディアのエッジキャッシュ purge の 2 タスクに固定し、確保・回収のすべての条件にタスク名を含め、駐車場のジョブ行には触れない
   - 1 文の条件付き更新で処理中の印を立て、取れた行だけを Payload の ID 指定実行に渡す。条件は Payload の通常の取得と同じ (未完了・失敗確定でない・処理中でない・実行予定時刻が無いか過去)。ID 指定なしでは作成順の古い行からロックを飛ばして選ぶ
@@ -20,7 +20,7 @@
   - _Depends: 1_
   - _Requirements: 1.1, 2.1, 2.2, 2.3, 4.1, 4.2, 4.3, 5.1_
 
-- [ ] 2.2 (P) Cloud Scheduler の OIDC トークンを検証する SchedulerTokenVerifier を作る
+- [x] 2.2 (P) Cloud Scheduler の OIDC トークンを検証する SchedulerTokenVerifier を作る
   - `Authorization: Bearer` の Google 署名の ID トークンについて、署名 (Google の公開鍵)・発行者・audience (`CMS_PUBLIC_URL` に入口のパスを足した値)・許可した SA のメール・メール確認済み・有効期限をすべて照合する
   - 結果は真偽値だけを返し、理由を外に出さず、公開鍵の取得失敗を含めて例外を投げない
   - テストでは公開鍵の代わりにテスト用の鍵を注入できるようにする
@@ -28,7 +28,7 @@
   - _Boundary: SchedulerTokenVerifier_
   - _Requirements: 3.1, 3.2_
 
-- [ ] 2.3 (P) 招待メールの送信結果を 3 つに分類して記録する
+- [x] 2.3 (P) 招待メールの送信結果を 3 つに分類して記録する
   - 確保時に招待の状態を空にし、「送信中で結果を記録していない」を表す
   - 送信成功は送信済みとして記録する。再試行する失敗 (送信前の失敗、応答のあった失敗、接続段階の失敗、再キューの上限到達) は失敗と原因を記録して確保を外し、例外を投げて Payload の再試行に任せる。それ以外の送信の失敗は「送信できたか確認できませんでした」を含む失敗を記録し、確保を外さずにキャンセルの例外を投げて再試行させない
   - 同じジョブ ID の再実行で確保が取れず、招待の状態が空なら「送ったか分からない」と同じ扱い、空でなければ何もしない
@@ -37,7 +37,7 @@
   - _Boundary: InvitationSender_
   - _Requirements: 1.4, 2.2, 2.3, 2.4, 4.1_
 
-- [ ] 2.4 (P) aramakisai-infra に Cloud Scheduler と呼び出し元の SA を定義する
+- [x] 2.4 (P) aramakisai-infra に Cloud Scheduler と呼び出し元の SA を定義する
   - Cloud Scheduler の API を有効化の一覧に足し、ロールを持たない Scheduler 用 SA `cms-prod-scheduler` を既存の CMS 用 SA の一覧に足す
   - `cms-prod` の環境変数に、その SA のメールを `CMS_JOBS_INVOKER` として足す
   - 1 分ごとに `https://cms.aramakisai.com/api/jobs/run` を POST で呼ぶ Scheduler ジョブ `cms-prod-run-jobs` を定義する。OIDC トークンは上記の SA で発行し audience は同じ URI、実行期限 180 秒、再試行 0 回、タイムゾーン Asia/Tokyo。定義する Scheduler ジョブはこれ 1 つだけにする
@@ -45,7 +45,7 @@
   - _Boundary: SchedulerJob_
   - _Requirements: 2.5, 3.1, 5.2_
 
-- [ ] 3. 実行経路をつなぐ
+- [x] 3. 実行経路をつなぐ
 - [x] 3.1 リクエストが積んだジョブを、応答を返す前に同じリクエストの中で実行する
   - リクエストごとの記録領域を用意し、フックがキューに入れたジョブの ID を記録する。記録領域の無い文脈 (ジョブのハンドラ・CLI・テスト) ではキューに入れるだけにする
   - route ハンドラを包み、Payload の応答を受け取った後 (保存の commit 後)、記録した ID を打ち切り 30 秒で JobRunner に渡してから、元の応答をそのまま返す。JobRunner の例外はログに出すだけで応答に影響させない
@@ -60,7 +60,7 @@
   - 完了状態: 統合テストで、フックが積んだジョブが応答前に実行される / 保存の失敗では何も実行されない / ジョブが失敗しても応答は成功のまま / 待ち時間付きの purge は実行されずに残る、が通る
   - _Requirements: 1.1, 1.2, 1.3, 1.4_
 
-- [ ] 3.3 Scheduler の入口 `POST /api/jobs/run` を作り登録する
+- [x] 3.3 Scheduler の入口 `POST /api/jobs/run` を作り登録する
   - トークンの検証に失敗した呼び出しは DB に触れずに 401 を返す。`CMS_JOBS_INVOKER` か `CMS_PUBLIC_URL` が無い環境では 503 を返す
   - 検証に通ったら、回収の後に ID 指定なしで打ち切り 60 秒の実行を行い、回収・確保・成功・失敗の件数を 200 で返す。クエリ・本文は読まない
   - custom endpoint として Payload の設定に登録する
@@ -68,20 +68,20 @@
   - _Depends: 2.2_
   - _Requirements: 1.2, 2.1, 2.2, 3.1, 3.2_
 
-- [ ] 3.4 Payload の autoRun を撤去する
+- [x] 3.4 Payload の autoRun を撤去する
   - Payload の設定からジョブの autoRun と実行判定を除き、それを起動するためだけの instrumentation と判定の部品・テストを削除する。Payload のジョブ API を閉じる設定は維持し、コメントを現状に合わせる
   - CMS の運用文書の環境変数一覧に `CMS_JOBS_INVOKER` を足して `CMS_JOBS_AUTORUN` を除き、ジョブの実行経路を記す。steering の tech.md に環境変数名を記す
   - 完了状態: `CMS_JOBS_AUTORUN` の参照がコードから無くなり、type-check と既存の `hardening.int.test.ts` (`/payload-jobs/run`・`/handle-schedules` の 401) が通る
   - _Requirements: 1.5, 3.3, 5.1_
 
-- [ ] 4. aramakisai-infra の `cms-prod`・`cms-staging` から `CMS_JOBS_AUTORUN` を削除する
+- [x] 4. aramakisai-infra の `cms-prod`・`cms-staging` から `CMS_JOBS_AUTORUN` を削除する
   - 2.4 とは別の変更として用意し、cms のデプロイ後に反映する (先に反映すると旧イメージで autoRun が有効になる)
   - 完了状態: 両サービスの環境変数から `CMS_JOBS_AUTORUN` が無くなり、`terraform validate` が通る。本番への apply はこのタスクに含めない
   - _Depends: 3.4_
   - _Requirements: 1.5_
 
 - [ ] 5. 両経路を合わせた検証
-- [ ] 5.1 リクエスト内の実行と入口が重なる場合の統合テストを足す
+- [x] 5.1 リクエスト内の実行と入口が重なる場合の統合テストを足す
   - 同じ招待ジョブをリクエスト内の実行と入口から同時に実行しても、招待メールが 1 通だけ送られることを確かめる
   - 待ち時間付きの purge が、待ち時間の経過後に入口から実行されることを確かめる
   - 対象外タスクのジョブ行がどちらの経路でも実行も変更もされないことを確かめる
