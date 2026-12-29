@@ -17,6 +17,7 @@ import { createPgWithPoolErrorHandler, resolveReadReplicaUrl } from './db/read-r
 import { isOidcEnabled, optionalEnv, requireEnv } from './env'
 import { opsParkingHealthEndpoints } from './endpoints/ops-parking-health'
 import { parkingIngestEndpoints } from './endpoints/parking-ingest'
+import { runJobsEndpoint } from './endpoints/run-jobs'
 import { signageQuakeEndpoints } from './endpoints/signage-quake'
 import { globals } from './globals'
 import { shouldAutoRun } from './lib/jobs-autorun'
@@ -58,7 +59,13 @@ export default buildConfig({
     warnIfWatchUnconfigured((message) => payload.logger.warn(message))
   },
   // Authentik OIDC を認証の一次経路とする。ローカル認証は実行委員の緊急用として残す
-  endpoints: [...(isOidcEnabled() ? authentikEndpoints : []), ...signageQuakeEndpoints, ...parkingIngestEndpoints, ...opsParkingHealthEndpoints],
+  endpoints: [
+    ...(isOidcEnabled() ? authentikEndpoints : []),
+    ...signageQuakeEndpoints,
+    ...parkingIngestEndpoints,
+    ...opsParkingHealthEndpoints,
+    runJobsEndpoint,
+  ],
   editor: lexicalEditor({ features: richTextEditorFeatures }),
   // 利用者は実行委員のみで英語需要がないため、言語切替を出さず ja に固定する
   i18n: {
