@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+
 import { sql } from '@payloadcms/db-postgres';
 import type { Payload } from 'payload';
 
@@ -15,6 +17,16 @@ export interface RunSummary {
   readonly succeeded: number;
   readonly failed: number;
 }
+
+type RequestJobStore = { payload?: Payload; ids: number[] };
+
+// Payload のインスタンスはプロセスで共有され、フックは最初に初期化した側のバンドルのコードで動くため、
+// モジュールが複製されても同じ記録領域を指すよう globalThis に置く
+const STORE_KEY = Symbol.for('aramakisai.requestJobStore');
+const globals = globalThis as { [STORE_KEY]?: AsyncLocalStorage<RequestJobStore> };
+
+/** リクエストが積んだジョブの記録領域 */
+export const requestJobStore = (globals[STORE_KEY] ??= new AsyncLocalStorage<RequestJobStore>());
 
 // 本番には対象外のジョブ行が残りうるため、確保と回収のすべての条件に含める
 const TARGET_TASKS: readonly TargetTask[] = ['sendInvitation', 'purgeMediaEdgeCache'];
@@ -85,7 +97,8 @@ async function claim(
 async function run(payload: Payload, { id, task_slug: task }: ClaimedJob): Promise<boolean> {
   try {
     // ハンドラの失敗は reject にならず、Payload がジョブ行に記録して status で返す
-    const result = await payload.jobs.runByID({ id });
+    // ハンドラが積んだジョブをリクエストの記録に混ぜない
+    const result = await requestJobStore.exit(() => payload.jobs.runByID({ id }));
     if (result.jobStatus?.[id]?.status === 'success') return true;
     payload.logger.error({ jobId: id, task }, 'job failed');
   } catch (err) {
