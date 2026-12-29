@@ -20,7 +20,6 @@ import { parkingIngestEndpoints } from './endpoints/parking-ingest'
 import { runJobsEndpoint } from './endpoints/run-jobs'
 import { signageQuakeEndpoints } from './endpoints/signage-quake'
 import { globals } from './globals'
-import { shouldAutoRun } from './lib/jobs-autorun'
 import { purgeEdgeCache, readPurgeConfig, warnIfPurgeUnconfigured } from './lib/edge-purge'
 import { checkParkingCameras, warnIfWatchUnconfigured } from './lib/parking-camera-watch'
 import { createJudge, runJudgeParkingSnapshot, warnIfJudgeUnconfigured } from './lib/parking-judge-task'
@@ -183,12 +182,9 @@ export default buildConfig({
         },
       },
     ],
-    autoRun: [{ cron: '*/10 * * * * *' }],
     // 既定は全員 (匿名含む) に開いており、GET で誰でもジョブを実行・スケジュール処理できてしまう。
-    // 実行は worker の autoRun (Local API) だけが担う
+    // 実行は POST /api/jobs/run などのサーバー内の処理が Local API で行う
     access: { run: () => false },
-    // vitest はプロセス全体に VITEST=true を設定する。テストは payload.jobs.run() を明示的に呼ぶ
-    shouldAutoRun,
     jobsCollectionOverrides: ({ defaultJobsCollection }) => ({
       ...defaultJobsCollection,
       access: {
