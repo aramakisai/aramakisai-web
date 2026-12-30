@@ -27,12 +27,15 @@ describe('invitationHtml', () => {
     expect(html).toContain(
       '荒牧祭公式サイトに掲載する企画情報を入稿していただくため、CMS(コンテンツ管理システム)のアカウントを作成しました。',
     );
-    expect(html).toContain('以下の手順でログインし、企画情報を入力してください。');
+    expect(html).toContain('以下のいずれかの方法でログインし、企画情報を入力してください。');
+    expect(html).toContain('【Googleアカウントでログインする場合】');
+    expect(html).toContain('ログイン画面で「Google でログイン」を選び');
+    expect(html).toContain('【パスワードでログインする場合】');
     expect(html).toContain('1. 下記のリンクを開き、パスワードを設定してください。');
     expect(html).toContain(
       '2. ログイン画面で、このメールを受信したメールアドレスと設定したパスワードを入力してください。',
     );
-    expect(html).toContain('3. 「学生企画」を開き、実行委員が用意した自団体の企画を編集してください。');
+    expect(html).toContain('ログイン後、「学生企画」を開き、実行委員が用意した自団体の企画を編集してください。');
     expect(html).toContain('ご不明な点は、下記のフォームからお問い合わせください。');
     expect(html).not.toContain('72時間');
     expect(html).toContain('※このメールは送信専用のアドレスから送信しています。');
