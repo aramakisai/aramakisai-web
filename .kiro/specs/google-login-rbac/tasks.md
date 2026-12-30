@@ -110,7 +110,7 @@
   - _Requirements: 2.1, 2.3, 2.5, 3.6_
 
 - [ ] 5. [web] 公開フロントの `/staff/` を CMS の Google ログインに切り替える
-- [ ] 5.1 (P) frontend に JWT 検証ライブラリと CMS のオリジンの設定を加え、Zitadel の設定を取り除く
+- [x] 5.1 (P) frontend に JWT 検証ライブラリと CMS のオリジンの設定を加え、Zitadel の設定を取り除く
   - CMS と同じバージョンの `jose` を frontend に追加する
   - Worker の env に CMS のオリジン(本番と dev で同じ本番 CMS のオリジン)を足し、Zitadel の発行者・クライアント ID・secret を Worker の env 定義、`wrangler.toml`、frontend の CI のデプロイ時の秘密値から取り除く
   - CMS の作業(1〜4)と独立して始められる
@@ -118,7 +118,7 @@
   - _Boundary: frontend の env と CI 設定_
   - _Requirements: 5.4, 8.2_
 
-- [ ] 5.2 `/staff/` のログインの開始とコールバックを、CMS の Google ログインと CMS が署名した JWT の検証に書き換える
+- [x] 5.2 `/staff/` のログインの開始とコールバックを、CMS の Google ログインと CMS が署名した JWT の検証に書き換える
   - 開始では今と同じく state と戻り先を Worker の cookie に保存し、CMS の `flow=staff` へリダイレクトする
   - コールバックでは、`not_member`・`unverified` を拒否ページへ、`retry` を失敗ページへリダイレクトする。トークンは CMS の JWKS で検証し、`iss`・`aud` = `staff`・期限と、cookie の state との一致を確かめる。失敗したら失敗ページへリダイレクトする
   - 検証が通れば既存の HMAC 署名の cookie(12 時間)を発行し、交換用 QR の署名付きクエリを保った戻り先へリダイレクトする。state の cookie は処理後に消す
@@ -126,7 +126,7 @@
   - 完了時: cookie の有効・無効、preview の扱い、`error` の各値、`iss`・`aud`・期限の違い、state の不一致、Evaluate の応答(`aud` 無し)の拒否、拒否時のリダイレクト先、検証後の戻り先を単体テストで確かめられる
   - _Requirements: 5.1, 5.2, 5.3, 5.4_
 
-- [ ] 5.3 (P) `/staff/` のログイン失敗の画面に「時間をおいて再度お試しください」を加える
+- [x] 5.3 (P) `/staff/` のログイン失敗の画面に「時間をおいて再度お試しください」を加える
   - 完了時: 失敗の画面にその文言が表示されることをコンポーネントのテストで確かめられる
   - _Boundary: staff-notice_
   - _Requirements: 5.3_
