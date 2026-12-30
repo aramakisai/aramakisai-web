@@ -55,8 +55,9 @@ Directus では管理画面で完結していたが、Payload では開発者に
 - レコードの作成・編集・削除
 - メディアのアップロードと差し替え
 
-学生団体ロールは荒牧祭SSO (OIDC) からは発行されず、ローカル認証アカウントとしてのみ存在する
-(「学生団体ローカルアカウントの発行」参照)。ロールの変更は実行委員による `ユーザー` の編集で行う。
+実行委員ロールは Google ログイン時に委員全員のグループへの所属で決まり、学生団体ロールは実行委員が
+招待したアカウントにだけ付く (「実行委員のログインと委員の追加・削除」「学生団体アカウントの発行」参照)。
+学生団体のロールの変更は実行委員による `ユーザー` の編集で行う。
 
 ## ローカル開発
 
@@ -87,13 +88,17 @@ S3 の接続情報 (`S3_BUCKET` 等) が未設定の場合はディスク保存�
 | `DATABASE_URL` | Postgres 接続文字列 | 必須 |
 | `DATABASE_REPLICA_URL` | 読み取りレプリカの接続文字列。トランザクション外の読み取りだけがここへ向く。未設定または空なら primary のみ | 任意 (本番のみ設定) |
 | `PAYLOAD_SECRET` | セッション署名鍵 | 必須 |
-| `CMS_PUBLIC_URL` | 公開 URL (Payload の `serverURL`・OIDC リダイレクト先・招待メールのリンクに使う。cookie 認証の許可オリジンにもなるため、管理画面を開くオリジンと一致させる) | 本番 |
+| `CMS_PUBLIC_URL` | 公開 URL (Payload の `serverURL`・Google ログインのリダイレクト先・招待メールのリンクに使う。cookie 認証の許可オリジンにもなるため、管理画面を開くオリジンと一致させる) | 本番 |
 | `S3_BUCKET` / `S3_ENDPOINT` / `S3_REGION` / `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | メディア保存先 | 本番 |
 | `S3_PREFIX` | メディアのキー接頭辞 (既定 `payload-uploads`) | 任意 |
 | `CLOUDFLARE_ZONE_ID` / `CLOUDFLARE_PURGE_TOKEN` | 画像の非公開化・削除・差し替え時に `cms.aramakisai.com` のエッジキャッシュを purge する (zone の Cache Purge 権限だけのトークン)。`CMS_PUBLIC_URL` と合わせて 3 つ揃わないと purge せず、起動時に警告を 1 回出す | 本番 |
 | `SIGNAGE_NOTIFY_URL` / `SIGNAGE_NOTIFY_ACCESS_CLIENT_ID` / `SIGNAGE_NOTIFY_ACCESS_CLIENT_SECRET` | サイネージのデータを保存したときに、サイトのWorkerの`/api/signage/notify`へ通知する。3つ揃わないと送らず、起動後の最初の保存で警告を1回出す。送信の失敗は保存を妨げない | 本番 |
 | `SIGNAGE_QUAKE_URL` / `SIGNAGE_QUAKE_TOKEN` | 緊急地震速報のリレー(Worker `aramakisai-signage-quake`)のURLと、リレーのHTTPの口へのBearerの共有秘密。管理画面のパネルの状態表示と解除が、CMSのエンドポイントを経由してリレーを呼ぶ。どちらかが欠けるとパネルは「未設定」を出す | 本番 |
-| `AUTHENTIK_ISSUER_URL` / `AUTHENTIK_CLIENT_ID` / `AUTHENTIK_CLIENT_SECRET` | Authentik OIDC | 本番 |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google ログインの OAuth クライアント。`GOOGLE_COMMITTEE_GROUP` と合わせて設定した環境だけ Google ログインを有効にする | 本番 |
+| `GOOGLE_COMMITTEE_GROUP` | 実行委員ロールを決める「委員全員のグループ」。CMS の `/api/auth/google` と Cloudflare Access の External Evaluation が、このグループへの所属で実行委員を判定する | 本番 |
+| `CF_ACCESS_TEAM_DOMAIN` | Cloudflare Access のチームドメイン。External Evaluation の署名検証に使う Access の公開鍵 (`https://<チームドメイン>/cdn-cgi/access/certs`) の取得先 | 本番 |
+| `ACCESS_EVAL_PRIVATE_KEY` | External Evaluation の応答と `/staff/` ログイン用の JWT を署名する秘密鍵 (PKCS#8 の RSA 2048)。公開鍵はここから導出して `/api/access/keys` で公開する | 本番 |
+| `STAFF_CALLBACK_URLS` | `/staff/` のログイン後の戻り先として許可する URL (カンマ区切り、完全一致)。本番・dev・dev の workers.dev の `/staff/auth/callback` | 本番 |
 | `CMS_CORS_ORIGINS` | CORS 許可オリジン (カンマ区切り) | 本番 |
 | `SMTP_HOST` | 招待メール送信先 (docker-mailserver)。設定時だけ SMTP アダプタを有効化する | 任意 (本番のみ設定) |
 | `NOREPLY_SMTP_PASSWORD` | 送信専用アカウント `noreply@aramakisai.com` のパスワード | `SMTP_HOST` 設定時は必須 |
@@ -144,7 +149,7 @@ limits を 512Mi に据え置いていた経緯があるため、同値から始
 | Deployment / Service / kustomization | `gitops/manifests/prod/cms/` |
 | ExternalSecret | `gitops/manifests/prod/cms-secrets/external-secret.yaml` |
 | DB ロール `payload` | `gitops/manifests/prod/cms/db-cluster.yaml` の `managed.roles` |
-| OIDC プロバイダ / アプリケーション | `terraform/authentik_apps.tf` の `cms_prod` |
+| Cloudflare Access の IdP・ポリシー | `terraform/access.tf` |
 | DNS / トンネル | `terraform/dns.tf` / `terraform/tunnel.tf` の `cms.aramakisai.com` |
 | 外形監視 | `terraform/uptimerobot.tf` の `cms` |
 
@@ -182,8 +187,6 @@ Directus 撤去 (タスク 9.1) 完了済み。`db-cluster.yaml` と `payload` �
 |---|---|
 | `PAYLOAD_SECRET` | Payload のセッション署名鍵 |
 | `PAYLOAD_DB_PASSWORD` | `payload` ロールのパスワード。CNPG の `managed.roles` と接続文字列の両方が使う |
-| `CMS_PROD_OIDC_CLIENT_SECRET` | Authentik `cms-prod` プロバイダのクライアントシークレット |
-| `TF_VAR_cms_prod_oidc_client_secret` | 同じ値。Terraform が Authentik 側の定義に使う |
 | `NOREPLY_SMTP_PASSWORD` | 送信専用アカウント `noreply@aramakisai.com` の SMTP パスワード |
 | `SIGNAGE_NOTIFY_ACCESS_CLIENT_ID` | サイネージ通知用Access Service Tokenの`client_id`(`aramakisai-infra`の`terraform output`) |
 | `SIGNAGE_NOTIFY_ACCESS_CLIENT_SECRET` | 同じ`client_secret`(sensitive) |
@@ -196,14 +199,13 @@ Directus 撤去 (タスク 9.1) 完了済み。`db-cluster.yaml` と `payload` �
 `SMTP_HOST` は Infisical に登録せず、`cms-secrets` の ExternalSecret に固定値
 `mailserver.prod.svc.cluster.local` を直接書く。
 
-### Authentik
+### Google ログイン
 
-`cms-prod` プロバイダのリダイレクト URI は本番 (`https://cms.aramakisai.com/...`) と
-ローカル開発 (`http://localhost:3000/...`) の 2 つ。CMS は staging を持たないため
-プロバイダを分けない。ロール写像 (`src/auth/role-mapping.ts`) が参照するグループは
-`管理者` / `executive` のみで、いずれも既存のものを再利用する。学生団体ロールは
-荒牧祭SSO からは発行されず、`student_exhibitor` グループだけを持つ利用者はロール無しとして
-ログインを拒否される (「学生団体ローカルアカウントの発行」参照)。
+OAuth クライアント・External Evaluation の署名鍵は Secret Manager に置き、CMS と Cloudflare Access へ渡す。
+要求するスコープは `openid`・`email`・`profile` だけ。OAuth 同意画面・OAuth クライアント・サービスアカウントへの
+Workspace 管理者ロールの割り当ては Terraform で管理できないため、手順と設定値は `aramakisai-infra` の運用文書にある。
+グループ所属の判定は、CMS の実行環境のサービスアカウントがグループの読み取りだけを許された状態で
+Directory API を呼んで行う。結果はキャッシュせず、ログインのたびに判定する。
 
 ### 監視
 
@@ -276,34 +278,24 @@ infisical run --env=prod -- pnpm exec tsx scripts/quake-inject.ts \
 
 学生企画の `owner` は unique であり、1 学生団体につき 1 企画しか作れない。
 
-## 実行委員の緊急用ローカルアカウント
+## 実行委員のログインと委員の追加・削除
 
-荒牧祭SSO (Zitadel) が停止したときに、実行委員が CMS 管理画面へ入るための緊急用アカウントを 1 つ持つ。平常時は使わない。
+実行委員は大学アカウントで、管理画面のログイン画面の Google ログインから入る。Google がメールアドレスを
+確認済みとしていないアカウントは拒否される。ログインのたびに、そのアカウントが委員全員のグループ
+(設定値は `GOOGLE_COMMITTEE_GROUP`) に所属しているかを確かめ、所属していれば実行委員ロールを与える。
+初回ログインで、その大学アカウントの実行委員アカウントが自動で作られる。
 
-### 認証情報の保管
+- **委員の追加**: 委員の大学アカウントを、委員全員のグループに直接メンバー (外部メンバー) として追加する。CMS 側の操作は要らない。次回のログインから実行委員になる
+- **委員の削除**: グループから外す。次回ログインから実行委員ロールを失い、ログインできなくなる。すでにログイン中のセッションはその期限まで有効
+- 所属を確かめられないとき (Google 側の障害など) は、実行委員ロールを与えずにログインを拒否し、時間をおいて再度試すよう表示する
+- Google ログインを有効にした環境では、実行委員ロールのアカウントはパスワードでログインできず、パスワードの再設定も受け付けない。Google ログインを無効にしたローカル開発では、パスワードでログインする
+- グループに所属し、かつ出展者として招待されているアカウントは、実行委員になる
 
-Infisical の prod 環境の `CMS_BREAKGLASS_EMAIL` と `CMS_BREAKGLASS_PASSWORD` に保存する。Infisical のログインは荒牧祭SSOに依存しない。Vaultwarden は SSO 必須のため保管先にしない。
+## 学生団体アカウントの発行
 
-### 作成手順
-
-実行委員でログインした管理画面で行う。
-
-1. `ユーザー` > 新規作成を開く
-2. メールアドレスを入力する。**荒牧祭SSOのどのユーザーとも一致しないものにする** — 一致すると SSO ログイン時にそのユーザーと紐付き、ロールが IdP のグループで決め直される
-3. ロールで「実行委員」を選ぶ
-4. **ロールを実行委員に切り替えてから、パスワード欄と確認欄を自分で上書きして保存する** — 学生団体を選んでいる間は乱数が自動入力され、ロールを切り替えてもその値が残る
-5. 入力したメールアドレスとパスワードを Infisical の上記キーに保存する
-
-### 緊急時のログイン
-
-`/admin/login` のメールアドレスとパスワードのフォームから入る。「荒牧祭SSOでログイン」ボタンは使わない。権限はロールだけで決まるため、お知らせ・テロップ・サイネージ固定を含む全機能を使える。
-
-Payload の既定値として、ログインに 5 回失敗すると 10 分間ロックされ、セッションは 2 時間で切れる。
-
-## 学生団体ローカルアカウントの発行
-
-学生団体ロールは荒牧祭SSOからは発行されないため、実行委員が管理画面または API でローカル
-認証アカウントを作成する。
+学生団体 (出展者) はグループに入らないため、実行委員が管理画面または API で招待用のアカウントを作成する。
+出展者は招待済みのメールアドレスで、Google ログインまたはパスワードでログインする。メールアドレスの
+照合で大文字と小文字は区別しない。招待済みでない Google アカウントはアカウントを作らずに拒否される。
 
 ### 管理画面での作成
 
@@ -344,15 +336,15 @@ await payload.create({
 ボタンを押すと、フォームが保存され、その直後 (`afterChange`) にジョブキューに積まれ、
 最大 10 秒以内に送信される。作成画面でボタンを押した場合は、アカウント作成と同時に送信される
 (ローカルは `SMTP_HOST` 未設定のためコンソール出力になる。「ローカル開発」参照)。
-送信元は `noreply@aramakisai.com`、件名は M-01、本文にパスワード設定リンク・ログイン画面の
-URLを含む。パスワード設定リンクに有効期限はない (再送すると以前のリンクは無効になる)。
+送信元は `noreply@aramakisai.com`、件名は M-01、本文に Google でログインする手順と
+パスワードを設定する手順の両方、パスワード設定リンク、ログイン画面のURLを含む。パスワード設定リンクに有効期限はない (再送すると以前のリンクは無効になる)。
 
 問い合わせ先 URL は「サイト設定」の「学生団体向け問い合わせ先URL」に設定した値を本文に
 差し込む。未設定の場合は招待メールに問い合わせ先の記載自体が載らない。
 
 パスワード設定済みのアカウントには招待メールを送らない。ユーザーの「アカウント設定日時」
 (`activated_at`、読み取り専用・サイドバー表示) は、学生団体が resetPassword に成功した時、または
-ログインに成功した時に一度だけ記録される。値が入ったユーザーは編集画面の「招待メールを送信」が
+ログイン (Google ログインを含む) に成功した時に一度だけ記録される。値が入ったユーザーは編集画面の「招待メールを送信」が
 非表示になり、API 経由などで `resend_invite` が付いてもジョブは積まれない。ジョブ実行側
 (`sendInvitation`) も `activated_at` を確認して、トークン発行・送信・`invite_*` の更新をいずれも行わない。
 
@@ -461,7 +453,7 @@ Local API から行う場合は `payload.create({ collection: 'student_exhibitio
 **編集できない** (読み取り専用): カテゴリ・マップ配置エリア・ブース番号・マップ表示ラベル・
 ステージ出演枠。いずれも実行委員が設定する。
 
-**公開までの流れ**: 招待メールのリンクからパスワードを設定してログイン →
+**公開までの流れ**: 招待メールの案内に従い、Google またはパスワードでログイン →
 自分の企画を編集し、公開状態を「公開」に変更して保存 → 公式サイトに掲載される。
 公開後も学生団体側で編集できる。誤った変更はバージョン履歴から復元できる。
 
@@ -483,20 +475,13 @@ Local API から行う場合は `payload.create({ collection: 'student_exhibitio
 公開前の確認で修正が必要な場合、CMS 上に差し戻し機能は無い。実行委員会が団体との連絡に
 普段使っている手段 (システム外、メール等) で直接修正を依頼する。
 
-## 既存の荒牧祭SSO学生団体アカウントの移行
-
-本変更より前に荒牧祭SSO (OIDC) のグループ写像で作成された、学生団体ロールかつ
-`authentik_sub` を持つユーザーは、ロール写像から `student_exhibitor` グループが
-外れたことで荒牧祭SSO からログインできなくなる。該当ユーザーには招待メールを再送し、
-ローカル認証のパスワード設定へ移行してもらう。
-
 ## サイネージ端末のログイン
 
-サイネージの画面(`aramakisai.com/signage`)とAPI(`aramakisai.com/api/signage`)はCloudflare Accessで保護され、ログインしていない端末の要求はWorkerに届かない。公式サイトの他のページはログイン不要。端末・配信PCは、サイネージ専用のZitadelアカウントで1回ログインする。アカウントのユーザー名は`signage`、パスワードはInfisicalのprod環境の`SIGNAGE_ZITADEL_PASSWORD`にある。セッションは730h(約1か月)で、切れると表示は直前のまま更新が止まる。
+サイネージの画面(`aramakisai.com/signage`)とAPI(`aramakisai.com/api/signage`)はCloudflare Accessで保護され、ログインしていない端末の要求はWorkerに届かない。公式サイトの他のページはログイン不要。端末・配信PCは、サイネージ専用のGoogleアカウントで1回ログインする。このアカウントは委員全員のグループに入れず、サイネージ以外の保護対象には入れない。作成と資格情報の保管場所は`aramakisai-infra`の運用文書にある。セッションは730h(約1か月)で、切れると表示は直前のまま更新が止まる。
 
 ### 端末(キオスクのブラウザ)
 
-1. 端末のブラウザで`https://aramakisai.com/signage`を開く。Accessのログイン画面でサイネージ専用アカウントを入力してログインし、画面が表示されることを確かめる
+1. 端末のブラウザで`https://aramakisai.com/signage`を開く。AccessのログインでGoogleを選び、サイネージ専用アカウントでログインし、画面が表示されることを確かめる
 2. ブラウザは終了時にcookieを消さない設定にし、シークレットモード(プライベートウィンドウ)で開かない。cookieが消えるとセッションが失われ、再ログインが要る
 
 ### 配信PC(OBSのブラウザソース)
