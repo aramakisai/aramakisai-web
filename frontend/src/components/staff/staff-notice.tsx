@@ -20,6 +20,9 @@ export function StaffLoginFailed() {
       <p className="text-base leading-[1.7] text-text">
         もう一度ログインしてください
       </p>
+      <p className="text-base leading-[1.7] text-text">
+        時間をおいて再度お試しください
+      </p>
       <StaffActionLink kind="primary" href="/staff/auth/login">
         ログイン
       </StaffActionLink>
