@@ -51,7 +51,7 @@ beforeEach(async () => {
     STAMP_RATE_LIMITER: { limit: async () => ({ success: true }) },
     STAMP_SIGNING_SECRET: SECRET,
     STAMP_ENV: 'preview',
-    STAFF_OIDC_ISSUER: 'https://idp.test',
+    STAFF_AUTH_ORIGIN: 'https://cms.test',
   };
 });
 

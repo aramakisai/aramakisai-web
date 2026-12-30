@@ -291,19 +291,6 @@ describe('.github/workflows/frontend-ci.yml — D1 migrations and stamp secrets'
       expect(joined).not.toContain(`"STAMP_ENV": "${other}"`);
     }
   });
-
-  it('adds STAFF_OIDC_CLIENT_SECRET from Infisical prod for prod and dev only', () => {
-    const workflow = loadWorkflow();
-    for (const job of ['deploy-dev', 'deploy-prod']) {
-      const step = runCommands(workflow.jobs[job]).find((c) =>
-        c.includes('STAFF_OIDC_CLIENT_SECRET'),
-      );
-      expect(step).toContain('--env=prod --');
-    }
-    expect(
-      runCommands(workflow.jobs['deploy-preview']).join('\n'),
-    ).not.toContain('STAFF_OIDC_CLIENT_SECRET');
-  });
 });
 
 describe('stamp env completeness for deployed environments', () => {

@@ -499,11 +499,6 @@ jobs:
         run: |
           infisical run --token="$INFISICAL_TOKEN" --projectId="$INFISICAL_PROJECT_ID" --env=staging -- python3 -c 'import json,os; json.dump({"STAMP_SIGNING_SECRET": os.environ["STAMP_SIGNING_SECRET"], "STAMP_ENV": "dev"}, open(os.environ["RUNNER_TEMP"] + "/workers-secrets.json", "w"))'
 
-      # 本番と dev は同じ Zitadel アプリを使うため、client secret は prod から読む。
-      - name: Add staff OIDC client secret to Workers secrets file (prod)
-        run: |
-          infisical run --token="$INFISICAL_TOKEN" --projectId="$INFISICAL_PROJECT_ID" --env=prod -- python3 -c 'import json,os; p = os.environ["RUNNER_TEMP"] + "/workers-secrets.json"; d = json.load(open(p)); d["STAFF_OIDC_CLIENT_SECRET"] = os.environ["STAFF_OIDC_CLIENT_SECRET"]; json.dump(d, open(p, "w"))'
-
       - name: Add staging CMS service token to Workers secrets file
         run: |
           python3 -c 'import json,os; p = os.environ["RUNNER_TEMP"] + "/workers-secrets.json"; d = json.load(open(p)); d["CMS_ACCESS_CLIENT_ID"] = os.environ["CMS_ACCESS_CLIENT_ID"]; d["CMS_ACCESS_CLIENT_SECRET"] = os.environ["CMS_ACCESS_CLIENT_SECRET"]; json.dump(d, open(p, "w"))'
@@ -615,7 +610,7 @@ jobs:
         # プレビューは本番と同じ Worker に staging の値を積む。本番デプロイでも明示しないとプレビューの値が引き継がれうる。
         # 値は echo しない。未設定なら KeyError でステップを失敗させてデプロイを止める。
         run: |
-          infisical run --token="$INFISICAL_TOKEN" --projectId="$INFISICAL_PROJECT_ID" --env=prod -- python3 -c 'import json,os; json.dump({"STAMP_SIGNING_SECRET": os.environ["STAMP_SIGNING_SECRET"], "STAMP_ENV": "prod", "STAFF_OIDC_CLIENT_SECRET": os.environ["STAFF_OIDC_CLIENT_SECRET"]}, open(os.environ["RUNNER_TEMP"] + "/workers-secrets.json", "w"))'
+          infisical run --token="$INFISICAL_TOKEN" --projectId="$INFISICAL_PROJECT_ID" --env=prod -- python3 -c 'import json,os; json.dump({"STAMP_SIGNING_SECRET": os.environ["STAMP_SIGNING_SECRET"], "STAMP_ENV": "prod"}, open(os.environ["RUNNER_TEMP"] + "/workers-secrets.json", "w"))'
 
       - name: Apply D1 migrations (prod)
         run: infisical run --token="$INFISICAL_TOKEN" --projectId="$INFISICAL_PROJECT_ID" --env=prod -- pnpm exec wrangler d1 migrations apply STAMP_DB --remote
