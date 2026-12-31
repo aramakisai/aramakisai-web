@@ -152,7 +152,7 @@
   - _Boundary: gcp_project.tf、gcp_secrets.tf、gcp_tf_inputs.tf、gcp_run.tf_
   - _Requirements: 2.5, 7.3, 7.4_
 
-- [ ] 6.3 Cloudflare Access に Google の IdP と人間向け・サイネージ向けのポリシーを加え、2025 年版 wp-admin のアプリだけ切り替える(P4a)
+- [x] 6.3 Cloudflare Access に Google の IdP と人間向け・サイネージ向けのポリシーを加え、2025 年版 wp-admin のアプリだけ切り替える(P4a)
   - `google` 型の IdP を Access 用の OAuth クライアントで作る
   - 人間向けのポリシーを「Google でログイン」かつ「External Evaluation(Evaluate URL と Keys URL は本番 CMS)が true」にする
   - サイネージのアプリ用に、専用アカウントのメールアドレスだけを許可するポリシーを用意する。サイネージのセッション期間は今の値を保つ
@@ -160,7 +160,7 @@
   - 完了時: `terraform validate` が通り、対象を絞った plan で、IdP とポリシーの追加と wp-admin のアプリの変更だけが差分になっている
   - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 7.3, 7.4_
 
-- [ ] 6.4 残りの人間向けアプリを Google の IdP と External Evaluation に切り替える(P4b)
+- [x] 6.4 残りの人間向けアプリを Google の IdP と External Evaluation に切り替える(P4b)
   - PR プレビュー、`dev.aramakisai.com`、dev の workers.dev、cms-dev、サイネージを、6.3 の IdP と人間向けのポリシーに切り替える。サイネージには専用アカウントのポリシーも付ける
   - Service Token による経路(E2E CI、サイネージ通知、サイネージ統計、cms-dev のプレビュー)のポリシーは変えない
   - 6.3 と別の変更にして、8.4 の確認の後に適用できるようにする
@@ -183,7 +183,7 @@
   - _Depends: 4.1_
   - _Requirements: 8.1_
 
-- [ ] 7.2 (P) [infra] Cloudflare Access と Secret Manager から Zitadel 用の設定を取り除く
+- [x] 7.2 (P) [infra] Cloudflare Access と Secret Manager から Zitadel 用の設定を取り除く
   - Zitadel の IdP と、サイネージ統計のアプリの許可 IdP にある Zitadel を外す
   - Zitadel の Access クライアントの Terraform 入力、本番 CMS の OIDC の値と Zitadel 用の env、`/staff/` の Zitadel の secret を Secret Manager と本番 CMS の env から削除する
   - 完了時: aramakisai-infra の Terraform に Zitadel への参照が残らず、対象を絞った plan で上記の削除だけが差分になっている
