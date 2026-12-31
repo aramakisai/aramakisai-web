@@ -191,6 +191,10 @@ export interface User {
    */
   authentik_sub?: string | null;
   /**
+   * Google の sub。Google ログイン時に設定される
+   */
+  google_sub?: string | null;
+  /**
    * ロールはコード上の定義 (CMS_ROLES) からのみ決まる
    */
   role: 'executive' | 'student_exhibitor';
@@ -1175,6 +1179,7 @@ export interface PayloadMigration {
  */
 export interface UsersSelect<T extends boolean = true> {
   authentik_sub?: T;
+  google_sub?: T;
   role?: T;
   invite_status?: T;
   invite_sent_at?: T;

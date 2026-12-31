@@ -226,6 +226,15 @@ export const Users: CollectionConfig = {
       access: { read: executiveOnlyField, update: executiveOnlyField },
     },
     {
+      name: 'google_sub',
+      type: 'text',
+      unique: true,
+      index: true,
+      label: 'Google sub',
+      admin: { readOnly: true, description: 'Google の sub。Google ログイン時に設定される' },
+      access: { read: executiveOnlyField, update: executiveOnlyField },
+    },
+    {
       name: 'role',
       type: 'select',
       required: true,
