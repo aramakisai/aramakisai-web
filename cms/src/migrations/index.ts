@@ -47,6 +47,7 @@ import * as migration_20261111_134530_signage_slide_animated_logo from './202611
 import * as migration_20261111_141522_topics_embed from './20261111_141522_topics_embed';
 import * as migration_20261228_044800_parking_jobs_removal from './20261228_044800_parking_jobs_removal';
 import * as migration_20261230_144749_google_login from './20261230_144749_google_login';
+import * as migration_20261231_000000_drop_authentik_sub from './20261231_000000_drop_authentik_sub';
 
 export const migrations = [
   {
@@ -292,6 +293,11 @@ export const migrations = [
   {
     up: migration_20261230_144749_google_login.up,
     down: migration_20261230_144749_google_login.down,
-    name: '20261230_144749_google_login'
+    name: '20261230_144749_google_login',
+  },
+  {
+    up: migration_20261231_000000_drop_authentik_sub.up,
+    down: migration_20261231_000000_drop_authentik_sub.down,
+    name: '20261231_000000_drop_authentik_sub',
   },
 ];
