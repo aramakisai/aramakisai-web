@@ -96,8 +96,9 @@ S3 の接続情報 (`S3_BUCKET` 等) が未設定の場合はディスク保存�
 | `AUTHENTIK_ISSUER_URL` / `AUTHENTIK_CLIENT_ID` / `AUTHENTIK_CLIENT_SECRET` | Authentik OIDC | 本番 |
 | `CMS_JOBS_INVOKER` | ジョブ実行の入口 `POST /api/jobs/run` を呼べるサービスアカウントのメール。未設定 (または `CMS_PUBLIC_URL` が未設定) なら入口は 503 を返す | 本番 |
 | `CMS_CORS_ORIGINS` | CORS 許可オリジン (カンマ区切り) | 本番 |
-| `SMTP_HOST` | 招待メール送信先 (docker-mailserver)。設定時だけ SMTP アダプタを有効化する | 任意 (本番のみ設定) |
-| `NOREPLY_SMTP_PASSWORD` | 送信専用アカウント `noreply@aramakisai.com` のパスワード | `SMTP_HOST` 設定時は必須 |
+| `SMTP_HOST` | 招待メールの送信先 (Google Workspace の SMTP リレー `smtp-relay.gmail.com`)。設定時だけ SMTP アダプタを有効化する | 任意 (本番のみ設定) |
+| `SMTP_PORT` | 送信先のポート。465 は暗黙の TLS、それ以外 (本番は 587) は STARTTLS 必須 | `SMTP_HOST` 設定時は必須 |
+| `SMTP_USER` / `SMTP_PASSWORD` | リレーの認証ユーザーのアドレスとアプリパスワード。差出人 `noreply@aramakisai.com` とは別 | `SMTP_HOST` 設定時は必須 |
 
 読み取りレプリカ (`DATABASE_REPLICA_URL`) の挙動:
 
@@ -198,7 +199,6 @@ Directus 撤去 (タスク 9.1) 完了済み。`db-cluster.yaml` と `payload` �
 | `PAYLOAD_DB_PASSWORD` | `payload` ロールのパスワード。CNPG の `managed.roles` と接続文字列の両方が使う |
 | `CMS_PROD_OIDC_CLIENT_SECRET` | Authentik `cms-prod` プロバイダのクライアントシークレット |
 | `TF_VAR_cms_prod_oidc_client_secret` | 同じ値。Terraform が Authentik 側の定義に使う |
-| `NOREPLY_SMTP_PASSWORD` | 送信専用アカウント `noreply@aramakisai.com` の SMTP パスワード |
 | `SIGNAGE_NOTIFY_ACCESS_CLIENT_ID` | サイネージ通知用Access Service Tokenの`client_id`(`aramakisai-infra`の`terraform output`) |
 | `SIGNAGE_NOTIFY_ACCESS_CLIENT_SECRET` | 同じ`client_secret`(sensitive) |
 | `SIGNAGE_QUAKE_TOKEN` | 緊急地震速報のリレーの`/status`・`/dismiss`のBearerトークン。リレーのデプロイ(`frontend-ci.yml`)とCMSの`cms-secrets`が同じ値を使う |
@@ -207,8 +207,7 @@ Directus 撤去 (タスク 9.1) 完了済み。`db-cluster.yaml` と `payload` �
 `SIGNAGE_NOTIFY_URL`(`https://aramakisai.com/api/signage/notify`)と`SIGNAGE_QUAKE_URL`(`https://aramakisai-signage-quake.aramakisai.workers.dev`)は秘密ではないため、Infisicalには登録せず、CMSのDeploymentのenvに直接書く。
 
 `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` は既存の `HETZNER_OS_*` を再利用する。
-`SMTP_HOST` は Infisical に登録せず、`cms-secrets` の ExternalSecret に固定値
-`mailserver.prod.svc.cluster.local` を直接書く。
+`SMTP_HOST`・`SMTP_PORT` は秘密ではないため Cloud Run の env に直接書く。`SMTP_USER`・`SMTP_PASSWORD` は GCP の Secret Manager (`prod_SMTP_RELAY_USER`・`prod_SMTP_RELAY_PASSWORD`) から Cloud Run に渡り、Infisical には登録しない。
 
 ### Authentik
 

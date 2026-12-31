@@ -382,7 +382,9 @@ describe.skipIf(!hasDatabase)('招待メールの送信', () => {
     beforeAll(async () => {
       vi.resetModules();
       vi.stubEnv('SMTP_HOST', '127.0.0.1');
-      vi.stubEnv('NOREPLY_SMTP_PASSWORD', 'dummy');
+      vi.stubEnv('SMTP_PORT', '587');
+      vi.stubEnv('SMTP_USER', 'dummy-user');
+      vi.stubEnv('SMTP_PASSWORD', 'dummy');
       vi.doMock('@payloadcms/email-nodemailer', () => ({
         nodemailerAdapter: (args: { transportOptions: Record<string, unknown> }) => {
           transportOptions = args.transportOptions;
