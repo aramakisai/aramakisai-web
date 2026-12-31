@@ -11,7 +11,7 @@ import type {
 import { APIError, ValidationError, type PayloadRequest } from 'payload';
 
 import { denyField, executiveOnlyField } from '../access/payload-access';
-import { isHttpsUrl, isOidcEnabled, optionalEnv } from '../env';
+import { isHttpsUrl, isGoogleLoginEnabled, optionalEnv } from '../env';
 import { forgotPasswordEndpoint } from '../auth/forgot-password';
 import { CMS_ROLES, isExecutive, toCmsUser, type CmsRole } from '../access/roles';
 
@@ -68,14 +68,14 @@ const enforcePasswordRequirement: CollectionBeforeOperationHook = (arg) => {
   return args;
 };
 
-const EXECUTIVE_LOCAL_AUTH_DISABLED = '実行委員のパスワード認証は無効です。Authentik でログインしてください。';
+const EXECUTIVE_LOCAL_AUTH_DISABLED = '実行委員のパスワード認証は無効です。Google でログインしてください。';
 
 /**
- * OIDC 有効時、実行委員の認証は Authentik に一本化する。OIDC ログインは
- * authentik-endpoints.ts がトークンを自前で発行し、この login 操作を通らない。
+ * Google ログイン有効時、実行委員の認証は Google に一本化する。Google ログインは
+ * google-endpoints.ts がトークンを自前で発行し、この login 操作を通らない。
  */
 const rejectExecutivePasswordLogin: CollectionBeforeLoginHook = ({ user }) => {
-  if (isOidcEnabled() && user.role === 'executive') {
+  if (isGoogleLoginEnabled() && user.role === 'executive') {
     throw new APIError(EXECUTIVE_LOCAL_AUTH_DISABLED, 403, undefined, true);
   }
   return user;
@@ -95,7 +95,7 @@ const guardResetToken: CollectionBeforeOperationHook = async (arg) => {
       resetPasswordExpiration: { greater_than: new Date().toISOString() },
     },
   });
-  if (found && isOidcEnabled() && (found as { role?: CmsRole }).role === 'executive') {
+  if (found && isGoogleLoginEnabled() && (found as { role?: CmsRole }).role === 'executive') {
     throw new APIError(EXECUTIVE_LOCAL_AUTH_DISABLED, 403, undefined, true);
   }
   if (!found) {
@@ -190,7 +190,7 @@ export const Users: CollectionConfig = {
     defaultColumns: ['email', 'role', 'invite_status'],
     components: { beforeListTable: ['./components/SendInviteBulkButton.tsx'] },
   },
-  // ローカル認証は実行委員の緊急用。通常経路は Authentik OIDC (auth/strategy.ts)。
+  // ローカル認証は出展者用。実行委員は Google ログイン (auth/google-endpoints.ts) で、無効な環境の開発時だけパスワードを使う。
   // ローカルの http 開発では Secure Cookie がブラウザに保存されないため、公開 URL が https のときだけ付ける
   auth: { cookies: { secure: isHttpsUrl(optionalEnv('CMS_PUBLIC_URL')) } },
   // Payload 既定の同名エンドポイントより先に評価される
@@ -212,17 +212,12 @@ export const Users: CollectionConfig = {
       access: { update: executiveOnlyField },
     },
     {
-      // Authentik はメールアドレスの変更を許すため、突合は不変の sub で行う。
-      // email で突合すると変更時に別ユーザーが作られ、student_exhibitions.owner の
-      // unique 制約により本人が新しいレコードを作れなくなる。
-      // IdP 移行で sub の体系が変わったときだけ、auth/authentik-endpoints.ts が
-      // email で引き当てて一度だけ張り替える
-      name: 'authentik_sub',
+      name: 'google_sub',
       type: 'text',
       unique: true,
       index: true,
-      label: 'Authentik sub',
-      admin: { readOnly: true, description: 'Authentik の sub。OIDC ログイン時に設定される' },
+      label: 'Google sub',
+      admin: { readOnly: true, description: 'Google の sub。Google ログイン時に設定される' },
       access: { read: executiveOnlyField, update: executiveOnlyField },
     },
     {

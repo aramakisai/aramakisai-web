@@ -1,8 +1,8 @@
-import { isOidcEnabled } from '../env';
+import { isGoogleLoginEnabled } from '../env';
 import { addDataAndFileToRequest, forgotPasswordOperation, headersWithCors, type Endpoint } from 'payload';
 
 /**
- * 招待メール送信済みで未有効化の学生団体と、OIDC 有効時の実行委員は、forgot-password でトークンを発行しない。
+ * 招待メール送信済みで未有効化の学生団体と、Google ログイン有効時の実行委員は、forgot-password でトークンを発行しない。
  * 匿名で呼べるため、上書きされると本人に届いた招待リンクが無効になる。
  * 応答は通常と同じにし、対象がスキップされたかどうかを外から判別できないようにする。
  */
@@ -27,8 +27,8 @@ export const forgotPasswordEndpoint: Endpoint = {
               invite_status: { equals: 'sent' },
               activated_at: { exists: false },
             },
-            // OIDC 有効時の実行委員は Authentik でしかログインさせないため、リセットトークンも発行しない
-            ...(isOidcEnabled() ? [{ role: { equals: 'executive' } }] : []),
+            // Google ログイン有効時の実行委員は Google でしかログインさせないため、リセットトークンも発行しない
+            ...(isGoogleLoginEnabled() ? [{ role: { equals: 'executive' } }] : []),
           ],
         },
       })) !== null;

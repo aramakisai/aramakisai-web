@@ -31,7 +31,7 @@ import { default as default_463cee577d81b0235bae3f9f80ec3c84 } from '../../../co
 import { default as default_99060507d390123bc3ddd0e8ff97228f } from '../../../components/SignageGroupSwitches.tsx'
 import { default as default_357e2953c117d36a408dd8339cc3d62b } from '../../../components/SignageGroupMembersField.tsx'
 import { default as default_2c8ad62bab3e66a9f030847c2f6103f1 } from '../../../components/NavigationRowLabel.tsx'
-import { default as default_2ed8aac779ca9418101260c808295bcc } from '../../../components/ZitadelLoginButton.tsx'
+import { default as default_c1a84cc8acbfacf5c362d1cd3b43f081 } from '../../../components/GoogleLoginButton.tsx'
 import { default as default_3120f3c0ce2a3ae670fab769b41e1831 } from '../../../components/StudentExhibitorRedirect.tsx'
 import { S3ClientUploadHandler as S3ClientUploadHandler_f97aa6c64367fa259c5bc0567239ef24 } from '@payloadcms/storage-s3/client'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
@@ -71,7 +71,7 @@ export const importMap = {
   "./components/SignageGroupSwitches.tsx#default": default_99060507d390123bc3ddd0e8ff97228f,
   "./components/SignageGroupMembersField.tsx#default": default_357e2953c117d36a408dd8339cc3d62b,
   "./components/NavigationRowLabel.tsx#default": default_2c8ad62bab3e66a9f030847c2f6103f1,
-  "./components/ZitadelLoginButton.tsx#default": default_2ed8aac779ca9418101260c808295bcc,
+  "./components/GoogleLoginButton.tsx#default": default_c1a84cc8acbfacf5c362d1cd3b43f081,
   "./components/StudentExhibitorRedirect.tsx#default": default_3120f3c0ce2a3ae670fab769b41e1831,
   "@payloadcms/storage-s3/client#S3ClientUploadHandler": S3ClientUploadHandler_f97aa6c64367fa259c5bc0567239ef24,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1

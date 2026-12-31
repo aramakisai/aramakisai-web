@@ -309,21 +309,21 @@ describe.skipIf(!hasDatabase)('低権限・匿名に対する access の締め�
       (await payload.db.findOne({ collection: 'users', where: { email: { equals: email } } }) as { resetPasswordToken?: string })
         .resetPasswordToken;
 
-    const original = process.env.AUTHENTIK_ISSUER_URL;
+    const original = process.env.GOOGLE_COMMITTEE_GROUP;
     const setOidc = (on: boolean) => {
-      if (on) process.env.AUTHENTIK_ISSUER_URL = 'https://idp.test.local/application/o/cms/';
-      else delete process.env.AUTHENTIK_ISSUER_URL;
+      if (on) process.env.GOOGLE_COMMITTEE_GROUP = 'committee@test.local'; // confidential:allow
+      else delete process.env.GOOGLE_COMMITTEE_GROUP;
     };
     afterAll(() => {
-      if (original === undefined) delete process.env.AUTHENTIK_ISSUER_URL;
-      else process.env.AUTHENTIK_ISSUER_URL = original;
+      if (original === undefined) delete process.env.GOOGLE_COMMITTEE_GROUP;
+      else process.env.GOOGLE_COMMITTEE_GROUP = original;
     });
 
     const roles = ['executive', 'student_exhibitor'] as const;
     for (const oidc of [true, false]) {
       for (const role of roles) {
         const blocked = oidc && role === 'executive';
-        describe(`OIDC ${oidc ? 'あり' : 'なし'} / ${role}`, () => {
+        describe(`Google ログイン${oidc ? 'あり' : 'なし'} / ${role}`, () => {
           const email = `hardening-oidc-${oidc ? 'on' : 'off'}-${role}-${suffix}@test.local`;
           let id: number;
           beforeAll(async () => {
@@ -338,7 +338,7 @@ describe.skipIf(!hasDatabase)('低権限・匿名に対する access の締め�
           it(`パスワードログインは${blocked ? '拒否される' : '通る'}`, async () => {
             setOidc(oidc);
             const login = payload.login({ collection: 'users', data: { email, password: 'test-password1' } });
-            if (blocked) await expect(login).rejects.toThrow(/Authentik/);
+            if (blocked) await expect(login).rejects.toThrow(/Google/);
             else await expect(login).resolves.toBeDefined();
           });
 

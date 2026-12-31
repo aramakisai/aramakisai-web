@@ -9,12 +9,14 @@ import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import { buildConfig } from 'payload'
 
 import { isExecutive, toCmsUser } from './access/roles'
-import { authentikEndpoints } from './auth/authentik-endpoints'
+import { createAccessEvaluationEndpoints } from './auth/access-evaluation'
+import { createCommitteeMembership } from './auth/committee-membership'
+import { createGoogleLoginEndpoints } from './auth/google-endpoints'
 import { sendInvitation } from './auth/invitation'
 import { collections } from './collections'
 import { resolvePoolConfig } from './db/connection'
 import { createPgWithPoolErrorHandler, resolveReadReplicaUrl } from './db/read-replica'
-import { isOidcEnabled, optionalEnv, requireEnv } from './env'
+import { isGoogleLoginEnabled, optionalEnv, requireEnv } from './env'
 import { signageQuakeEndpoints } from './endpoints/signage-quake'
 import { globals } from './globals'
 import { shouldAutoRun } from './lib/jobs-autorun'
@@ -26,6 +28,15 @@ import { richTextEditorFeatures } from './lib/rich-text-editor'
 const s3Bucket = optionalEnv('S3_BUCKET')
 // docker-mailserver への接続先。infisical run --env=prod には入らないため、ローカルは常にコンソール出力になる。
 const smtpHost = optionalEnv('SMTP_HOST')
+
+// Payload の logger は設定の構築後にしか得られないため、所属判定の警告は console に出す
+function googleEndpoints() {
+  const membership = createCommitteeMembership({
+    group: requireEnv('GOOGLE_COMMITTEE_GROUP'),
+    logger: { warn: (obj, msg) => console.warn(msg, obj) },
+  })
+  return [...createGoogleLoginEndpoints({ membership }), ...createAccessEvaluationEndpoints({ membership })]
+}
 
 const poolConfig = await resolvePoolConfig()
 const readReplicaUrl = await resolveReadReplicaUrl()
@@ -41,7 +52,7 @@ export default buildConfig({
     // 管理画面全体が落ちるため、beforeDashboard を常に持つオブジェクトにする。
     components: {
       beforeDashboard: ['./components/StudentExhibitorRedirect.tsx'],
-      ...(isOidcEnabled() ? { afterLogin: ['./components/ZitadelLoginButton.tsx'] } : {}),
+      ...(isGoogleLoginEnabled() ? { afterLogin: ['./components/GoogleLoginButton.tsx'] } : {}),
     },
   },
   collections,
@@ -49,8 +60,8 @@ export default buildConfig({
   onInit: (payload) => {
     warnIfPurgeUnconfigured((message) => payload.logger.warn(message))
   },
-  // Authentik OIDC を認証の一次経路とする。ローカル認証は実行委員の緊急用として残す
-  endpoints: [...(isOidcEnabled() ? authentikEndpoints : []), ...signageQuakeEndpoints],
+  // 実行委員は Google ログインで認証する。ローカル認証は出展者と、Google ログインを無効にした環境の開発用
+  endpoints: [...(isGoogleLoginEnabled() ? googleEndpoints() : []), ...signageQuakeEndpoints],
   editor: lexicalEditor({ features: richTextEditorFeatures }),
   // 利用者は実行委員のみで英語需要がないため、言語切替を出さず ja に固定する
   i18n: {
