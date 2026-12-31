@@ -4,7 +4,7 @@
 - 1〜7 は実装(PR の作成まで)、8 は本番への適用とリリース。8 の各タスクは実行のたびにユーザーの確認を取ってから行う
 - design の Migration Strategy との対応: P2 = 6.2 → 8.1、P3 = 1〜4 → 8.2、P3b = 6.5 → 8.3、P4a = 6.3 → 8.4、P4b = 6.4 → 8.5、P5 = 5 → 8.6、P6 = 7 → 8.7。P1 の手作業は 6.1 の運用文書に従って委員会が行い、8.1 の前提とする
 
-- [ ] 1. [web] CMS の Google ログインの基盤
+- [x] 1. [web] CMS の Google ログインの基盤
 - [x] 1.1 CMS の環境変数に Google ログイン・所属判定・Evaluate・`/staff/` 用の設定を加える
   - OAuth クライアントの ID と secret、委員全員のグループのアドレス、Access のチームドメイン、Evaluate の秘密鍵(PKCS#8 の RSA 2048)、`/staff/` のコールバック URL の一覧(カンマ区切り)を、既存の env の集約先から読めるようにする
   - 「Google ログインが有効」は委員全員のグループのアドレスが設定されていることで判定する。未設定のローカル環境では Google ログインを無効にし、今と同じくパスワードでログインできる
@@ -20,7 +20,7 @@
   - 完了時: ローカル Postgres でマイグレーションが適用でき、上記の統合テストが通る
   - _Requirements: 4.2, 4.3, 4.4_
 
-- [ ] 2. [web] CMS の所属判定・ロール決定・周辺の部品
+- [x] 2. [web] CMS の所属判定・ロール決定・周辺の部品
 - [x] 2.1 (P) 委員全員のグループへの所属判定を実装する
   - Cloud Run のメタデータサーバーから、グループメンバーの読み取り scope を付けたトークンを取り、Directory API の members.get で直接メンバーかを判定する(hasMember は使わない)
   - 200 を所属、400 と 404 を非所属、トークン取得の失敗・5 秒のタイムアウト・その他の HTTP 失敗を判定不能に分類する。結果はキャッシュしない
@@ -70,7 +70,7 @@
   - _Boundary: GoogleLoginButton_
   - _Requirements: 1.1, 2.4, 3.3_
 
-- [ ] 3. [web] CMS の Google ログインのエンドポイント
+- [x] 3. [web] CMS の Google ログインのエンドポイント
 - [x] 3.1 管理画面向けの Google ログインの開始とコールバックを実装する
   - 開始では Google の Discovery を使い、scope を openid・email・profile に限り、state と PKCE を付けて Google へリダイレクトする。Google ログインが無効なら 503 を返す
   - コールバックでは state と PKCE を検証し、トークンと userinfo から Google の利用者(ユーザー ID、小文字に揃えたメールアドレス、確認済みかどうか)を作り、2.2 のロール決定に渡す
@@ -86,7 +86,7 @@
   - _Depends: 2.3_
   - _Requirements: 5.1, 5.2, 5.3, 5.4_
 
-- [ ] 4. [web] CMS の結線と Zitadel 参照の撤去
+- [x] 4. [web] CMS の結線と Zitadel 参照の撤去
 - [x] 4.1 Google ログインのエンドポイントとボタンを CMS に登録し、Zitadel の実装と設定を取り除く
   - 3.1・3.2・2.3 のエンドポイントと 2.6 のボタンを CMS の設定に登録する
   - Zitadel の OIDC の実装・ロールの写像・ログインボタンとそれぞれのテスト、Zitadel 用の env を削除する。CI とパッケージスクリプトのダミーの Zitadel の env を Google の env に差し替える
@@ -109,7 +109,7 @@
   - _Boundary: CMS の運用文書_
   - _Requirements: 2.1, 2.3, 2.5, 3.6_
 
-- [ ] 5. [web] 公開フロントの `/staff/` を CMS の Google ログインに切り替える
+- [x] 5. [web] 公開フロントの `/staff/` を CMS の Google ログインに切り替える
 - [x] 5.1 (P) frontend に JWT 検証ライブラリと CMS のオリジンの設定を加え、Zitadel の設定を取り除く
   - CMS と同じバージョンの `jose` を frontend に追加する
   - Worker の env に CMS のオリジン(本番と dev で同じ本番 CMS のオリジン)を足し、Zitadel の発行者・クライアント ID・secret を Worker の env 定義、`wrangler.toml`、frontend の CI のデプロイ時の秘密値から取り除く
@@ -132,7 +132,7 @@
   - _Requirements: 5.3_
 
 - [ ] 6. [infra] Google 側の構成と Cloudflare Access の切り替え
-- [ ] 6.1 (P) Terraform で管理できない Google 側の構成の作成手順と設定値を運用文書に新しく書く
+- [x] 6.1 (P) Terraform で管理できない Google 側の構成の作成手順と設定値を運用文書に新しく書く
   - OAuth 同意画面(External、scope は openid・email・profile)を In production にする手順
   - OAuth クライアント 2 つ(CMS 用と Access 用)の作成手順と、それぞれのリダイレクト URI。client ID と secret を Secret Manager に手で登録する手順(値は文書に書かない)
   - `cms-prod-runtime` に Groups Reader の管理者ロールを割り当てる手順(対象を委員全員のグループに限定できる場合は限定する)と、反映まで数分は 403 になること
@@ -142,7 +142,7 @@
   - _Boundary: infra の運用文書_
   - _Requirements: 6.4, 7.1, 7.2, 7.5_
 
-- [ ] 6.2 (P) GCP の Terraform に Admin SDK の有効化、Google の資格情報、Evaluate の鍵、本番 CMS の env を加える(P2)
+- [x] 6.2 (P) GCP の Terraform に Admin SDK の有効化、Google の資格情報、Evaluate の鍵、本番 CMS の env を加える(P2)
   - プロジェクトで `admin.googleapis.com` を有効にする
   - CMS 用の OAuth クライアントの ID・secret を Secret Manager に置き、本番 CMS の実行 SA に読ませる。Access 用の OAuth クライアントの ID・secret を、既存の Terraform 入力と同じ経路で Terraform に渡す(値は手で登録し、Terraform は読むだけ)
   - Evaluate の RSA 2048 の秘密鍵を Terraform で作り、PKCS#8 で Secret Manager に置く
@@ -167,7 +167,7 @@
   - 完了時: 対象を絞った plan で、上記のアプリの IdP とポリシーの変更だけが差分になっている
   - _Requirements: 6.1, 6.2, 6.4, 6.5, 6.6_
 
-- [ ] 6.5 (P) ステージング更新のマスク定義を `google_sub` に追従させる(P3b)
+- [x] 6.5 (P) ステージング更新のマスク定義を `google_sub` に追従させる(P3b)
   - 期待する列に `google_sub` を足し、`authentik_sub` と `google_sub` の両方を NULL にする
   - 本番 CMS に `google_sub` 列が入る前にマージするとマスクが失敗するため、マージは 8.3 で行う
   - 完了時: 1.2 のマイグレーションを適用したローカル Postgres でマスク定義を流すと、中止されずに両方の列が NULL になる
@@ -191,7 +191,7 @@
   - _Depends: 6.4_
   - _Requirements: 8.3_
 
-- [ ] 7.3 [infra] マスク定義から `authentik_sub` を外す
+- [x] 7.3 [infra] マスク定義から `authentik_sub` を外す
   - 7.1 のマイグレーションの適用と同時にマージしないとマスクが中止されるため、マージは 8.7 で 7.1 のリリースに合わせる
   - 完了時: 7.1 のマイグレーションを適用したローカル Postgres でマスク定義が中止されずに流れる
   - _Depends: 6.5, 7.1_
