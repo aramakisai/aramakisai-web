@@ -176,7 +176,7 @@
   - _Requirements: 8.4_
 
 - [ ] 7. Zitadel の残りの撤去(P6)
-- [ ] 7.1 (P) [web] `users` の `authentik_sub` 列を落とすマイグレーションを手で書く
+- [x] 7.1 (P) [web] `users` の `authentik_sub` 列を落とすマイグレーションを手で書く
   - 差分マイグレーションでは生成されない(4.1 で DROP を採用しないため)ので手で書き、登録する
   - 完了時: ローカル Postgres でマイグレーションが適用でき、`authentik_sub` 列が無くなり、CMS の統合テストが通る
   - _Boundary: CMS のマイグレーション_
