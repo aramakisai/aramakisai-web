@@ -187,10 +187,6 @@ export interface UserAuthOperations {
 export interface User {
   id: number;
   /**
-   * Authentik の sub。OIDC ログイン時に設定される
-   */
-  authentik_sub?: string | null;
-  /**
    * Google の sub。Google ログイン時に設定される
    */
   google_sub?: string | null;
@@ -1178,7 +1174,6 @@ export interface PayloadMigration {
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
-  authentik_sub?: T;
   google_sub?: T;
   role?: T;
   invite_status?: T;

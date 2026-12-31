@@ -27,7 +27,7 @@ export const forgotPasswordEndpoint: Endpoint = {
               invite_status: { equals: 'sent' },
               activated_at: { exists: false },
             },
-            // Google ログイン有効時の実行委員は Authentik でしかログインさせないため、リセットトークンも発行しない
+            // Google ログイン有効時の実行委員は Google でしかログインさせないため、リセットトークンも発行しない
             ...(isGoogleLoginEnabled() ? [{ role: { equals: 'executive' } }] : []),
           ],
         },

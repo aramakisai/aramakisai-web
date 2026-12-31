@@ -338,7 +338,7 @@ describe.skipIf(!hasDatabase)('低権限・匿名に対する access の締め�
           it(`パスワードログインは${blocked ? '拒否される' : '通る'}`, async () => {
             setOidc(oidc);
             const login = payload.login({ collection: 'users', data: { email, password: 'test-password1' } });
-            if (blocked) await expect(login).rejects.toThrow(/Authentik/);
+            if (blocked) await expect(login).rejects.toThrow(/Google/);
             else await expect(login).resolves.toBeDefined();
           });
 

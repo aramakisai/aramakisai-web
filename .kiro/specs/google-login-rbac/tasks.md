@@ -87,7 +87,7 @@
   - _Requirements: 5.1, 5.2, 5.3, 5.4_
 
 - [ ] 4. [web] CMS の結線と Zitadel 参照の撤去
-- [ ] 4.1 Google ログインのエンドポイントとボタンを CMS に登録し、Zitadel の実装と設定を取り除く
+- [x] 4.1 Google ログインのエンドポイントとボタンを CMS に登録し、Zitadel の実装と設定を取り除く
   - 3.1・3.2・2.3 のエンドポイントと 2.6 のボタンを CMS の設定に登録する
   - Zitadel の OIDC の実装・ロールの写像・ログインボタンとそれぞれのテスト、Zitadel 用の env を削除する。CI とパッケージスクリプトのダミーの Zitadel の env を Google の env に差し替える
   - `users` の定義から `authentik_sub` を外す。列は DB に残す(差分マイグレーションに出る DROP は採用しない。落とすのは 7.1)

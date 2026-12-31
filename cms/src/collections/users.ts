@@ -68,11 +68,11 @@ const enforcePasswordRequirement: CollectionBeforeOperationHook = (arg) => {
   return args;
 };
 
-const EXECUTIVE_LOCAL_AUTH_DISABLED = '実行委員のパスワード認証は無効です。Authentik でログインしてください。';
+const EXECUTIVE_LOCAL_AUTH_DISABLED = '実行委員のパスワード認証は無効です。Google でログインしてください。';
 
 /**
- * Google ログイン有効時、実行委員の認証は Authentik に一本化する。OIDC ログインは
- * authentik-endpoints.ts がトークンを自前で発行し、この login 操作を通らない。
+ * Google ログイン有効時、実行委員の認証は Google に一本化する。Google ログインは
+ * google-endpoints.ts がトークンを自前で発行し、この login 操作を通らない。
  */
 const rejectExecutivePasswordLogin: CollectionBeforeLoginHook = ({ user }) => {
   if (isGoogleLoginEnabled() && user.role === 'executive') {
@@ -190,7 +190,7 @@ export const Users: CollectionConfig = {
     defaultColumns: ['email', 'role', 'invite_status'],
     components: { beforeListTable: ['./components/SendInviteBulkButton.tsx'] },
   },
-  // ローカル認証は実行委員の緊急用。通常経路は Authentik OIDC (auth/strategy.ts)。
+  // ローカル認証は出展者用。実行委員は Google ログイン (auth/google-endpoints.ts) で、無効な環境の開発時だけパスワードを使う。
   // ローカルの http 開発では Secure Cookie がブラウザに保存されないため、公開 URL が https のときだけ付ける
   auth: { cookies: { secure: isHttpsUrl(optionalEnv('CMS_PUBLIC_URL')) } },
   // Payload 既定の同名エンドポイントより先に評価される
@@ -210,20 +210,6 @@ export const Users: CollectionConfig = {
       name: 'email',
       type: 'email',
       access: { update: executiveOnlyField },
-    },
-    {
-      // Authentik はメールアドレスの変更を許すため、突合は不変の sub で行う。
-      // email で突合すると変更時に別ユーザーが作られ、student_exhibitions.owner の
-      // unique 制約により本人が新しいレコードを作れなくなる。
-      // IdP 移行で sub の体系が変わったときだけ、auth/authentik-endpoints.ts が
-      // email で引き当てて一度だけ張り替える
-      name: 'authentik_sub',
-      type: 'text',
-      unique: true,
-      index: true,
-      label: 'Authentik sub',
-      admin: { readOnly: true, description: 'Authentik の sub。OIDC ログイン時に設定される' },
-      access: { read: executiveOnlyField, update: executiveOnlyField },
     },
     {
       name: 'google_sub',

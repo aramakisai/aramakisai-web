@@ -27,7 +27,7 @@ Payload CMS (`cms/`) の運用手順。Directus からの移行に伴い、コ�
 2. **定義の変更** — 開発者が `cms/src/collections/<slug>.ts` または `cms/src/globals/<slug>.ts` を編集する
 3. **マイグレーション生成** — `cd cms && pnpm migrate:create <name>` で差分マイグレーションを生成し、
    `cms/src/migrations/index.ts` に登録されていることを確認する。`migrate:create` / `generate:importmap` /
-   `generate:types` は S3 と Authentik をダミー値で常に有効化した状態で実行される
+   `generate:types` は S3 と Google ログインをダミー値で常に有効化した状態で実行される
    (`cms/package.json` 参照)。これらのプラグインは本番で有効なため、実行者の環境変数の有無で
    スキーマ・生成物が変わらないようにしている
 4. **型の再生成** — `pnpm generate:types` を実行する。`frontend/src/cms-types.ts` も同時に更新される
