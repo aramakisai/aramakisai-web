@@ -11,9 +11,7 @@ const full = () => ({
   STAMP_RATE_LIMITER: {},
   STAMP_SIGNING_SECRET: 's',
   STAMP_ENV: 'preview',
-  STAFF_OIDC_ISSUER: 'https://idp.example',
-  STAFF_OIDC_CLIENT_ID: 'id',
-  STAFF_OIDC_CLIENT_SECRET: 'secret',
+  STAFF_AUTH_ORIGIN: 'https://cms.example',
 });
 
 describe('readStampEnv', () => {
@@ -54,27 +52,11 @@ describe('readStampEnv', () => {
 
   it('欠けた値とバインディングを全て列挙する', async () => {
     getCloudflareContext.mockReturnValue({
-      env: { ...full(), STAMP_DB: undefined, STAFF_OIDC_ISSUER: '' },
+      env: { ...full(), STAMP_DB: undefined, STAFF_AUTH_ORIGIN: '' },
     });
     expect(await readStampEnv()).toEqual({
       ok: false,
-      missing: ['STAMP_DB', 'STAFF_OIDC_ISSUER'],
-    });
-  });
-
-  it('preview は OIDC クライアント情報が無くても ok、prod では失敗', async () => {
-    const rest: Record<string, unknown> = full();
-    delete rest.STAFF_OIDC_CLIENT_ID;
-    delete rest.STAFF_OIDC_CLIENT_SECRET;
-    getCloudflareContext.mockReturnValue({ env: rest });
-    const r = await readStampEnv();
-    expect(r.ok && r.env.STAFF_OIDC_CLIENT_ID).toBe('');
-    getCloudflareContext.mockReturnValue({
-      env: { ...rest, STAMP_ENV: 'prod' },
-    });
-    expect(await readStampEnv()).toEqual({
-      ok: false,
-      missing: ['STAFF_OIDC_CLIENT_ID', 'STAFF_OIDC_CLIENT_SECRET'],
+      missing: ['STAMP_DB', 'STAFF_AUTH_ORIGIN'],
     });
   });
 

@@ -34,9 +34,7 @@ export interface StampEnv {
   readonly STAMP_RATE_LIMITER: RateLimitBinding;
   readonly STAMP_SIGNING_SECRET: string;
   readonly STAMP_ENV: StampEnvName;
-  readonly STAFF_OIDC_ISSUER: string;
-  readonly STAFF_OIDC_CLIENT_ID: string;
-  readonly STAFF_OIDC_CLIENT_SECRET: string;
+  readonly STAFF_AUTH_ORIGIN: string;
 }
 
 export type StampEnvResult =
@@ -44,12 +42,7 @@ export type StampEnvResult =
   | { readonly ok: false; readonly missing: readonly (keyof StampEnv)[] };
 
 const BINDINGS = ['STAMP_DB', 'STAMP_METRICS', 'STAMP_RATE_LIMITER'] as const;
-const STRINGS = ['STAMP_SIGNING_SECRET', 'STAFF_OIDC_ISSUER'] as const;
-// preview は認証しないため、デプロイにもローカル起動にも渡されない
-const STAFF_CLIENT = [
-  'STAFF_OIDC_CLIENT_ID',
-  'STAFF_OIDC_CLIENT_SECRET',
-] as const;
+const STRINGS = ['STAMP_SIGNING_SECRET', 'STAFF_AUTH_ORIGIN'] as const;
 
 const ENV_NAMES: readonly string[] = ['prod', 'dev', 'preview'];
 
@@ -72,14 +65,6 @@ export async function readStampEnv(): Promise<StampEnvResult> {
   if (typeof raw.STAMP_ENV !== 'string' || !ENV_NAMES.includes(raw.STAMP_ENV)) {
     missing.push('STAMP_ENV');
   }
-  const isPreview = raw.STAMP_ENV === 'preview';
-  for (const k of STAFF_CLIENT) {
-    if (!isPreview && (typeof raw[k] !== 'string' || raw[k] === '')) {
-      missing.push(k);
-    }
-  }
   if (missing.length > 0) return { ok: false, missing };
-  const env = { ...raw };
-  for (const k of STAFF_CLIENT) env[k] ??= '';
-  return { ok: true, env: env as unknown as StampEnv };
+  return { ok: true, env: raw as unknown as StampEnv };
 }

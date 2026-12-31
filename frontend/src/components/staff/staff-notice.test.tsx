@@ -15,6 +15,7 @@ describe('StaffNotice', () => {
 
   it('ログイン失敗はログインへのリンクを出す', () => {
     render(<StaffLoginFailed />);
+    expect(screen.getByText('時間をおいて再度お試しください')).toBeTruthy();
     expect(
       screen.getByRole('link', { name: 'ログイン' }).getAttribute('href'),
     ).toBe('/staff/auth/login');
