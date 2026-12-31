@@ -1,0 +1,25 @@
+diff --git a/dist/queues/utilities/updateJob.js b/dist/queues/utilities/updateJob.js
+index 8ec2a5ed69640656aee15c8c59717dbd9239f01a..9a6ad50433d9777f2c4b26d87cf7164a9851b28f 100644
+--- a/dist/queues/utilities/updateJob.js
++++ b/dist/queues/utilities/updateJob.js
+@@ -55,9 +55,17 @@ import { getCurrentDate } from './getCurrentDate.js';
+         sort,
+         where: where
+     };
+-    const updatedJobs = await req.payload.db.updateJobs(args);
+-    if (req.payload.db.name !== 'mongoose' && jobReq.transactionID) {
+-        await req.payload.db.commitTransaction(jobReq.transactionID);
++    let updatedJobs;
++    try {
++        updatedJobs = await req.payload.db.updateJobs(args);
++        if (req.payload.db.name !== 'mongoose' && jobReq.transactionID) {
++            await req.payload.db.commitTransaction(jobReq.transactionID);
++        }
++    } catch (error) {
++        if (jobReq.transactionID) {
++            await req.payload.db.rollbackTransaction(jobReq.transactionID);
++        }
++        throw error;
+     }
+     if (returning === false || !updatedJobs?.length) {
+         return null;

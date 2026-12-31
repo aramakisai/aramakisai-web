@@ -17,9 +17,9 @@ import { createPgWithPoolErrorHandler, resolveReadReplicaUrl } from './db/read-r
 import { isOidcEnabled, optionalEnv, requireEnv } from './env'
 import { opsParkingHealthEndpoints } from './endpoints/ops-parking-health'
 import { parkingIngestEndpoints } from './endpoints/parking-ingest'
+import { runJobsEndpoint } from './endpoints/run-jobs'
 import { signageQuakeEndpoints } from './endpoints/signage-quake'
 import { globals } from './globals'
-import { shouldAutoRun } from './lib/jobs-autorun'
 import { purgeEdgeCache, readPurgeConfig, warnIfPurgeUnconfigured } from './lib/edge-purge'
 import { checkParkingCameras, warnIfWatchUnconfigured } from './lib/parking-camera-watch'
 import { createJudge, runJudgeParkingSnapshot, warnIfJudgeUnconfigured } from './lib/parking-judge-task'
@@ -58,7 +58,13 @@ export default buildConfig({
     warnIfWatchUnconfigured((message) => payload.logger.warn(message))
   },
   // Authentik OIDC を認証の一次経路とする。ローカル認証は実行委員の緊急用として残す
-  endpoints: [...(isOidcEnabled() ? authentikEndpoints : []), ...signageQuakeEndpoints, ...parkingIngestEndpoints, ...opsParkingHealthEndpoints],
+  endpoints: [
+    ...(isOidcEnabled() ? authentikEndpoints : []),
+    ...signageQuakeEndpoints,
+    ...parkingIngestEndpoints,
+    ...opsParkingHealthEndpoints,
+    runJobsEndpoint,
+  ],
   editor: lexicalEditor({ features: richTextEditorFeatures }),
   // 利用者は実行委員のみで英語需要がないため、言語切替を出さず ja に固定する
   i18n: {
@@ -84,6 +90,8 @@ export default buildConfig({
           // 1 通ごとの AUTH を避け、接続を使い回す。直列で足りる量なので 1 接続にする
           pool: true,
           maxConnections: 1,
+          // 未設定だと greeting 前に切断するサーバーへ無制限に再接続し、送信が終わらない
+          maxRequeues: 2,
           connectionTimeout: 10_000,
           greetingTimeout: 10_000,
           socketTimeout: 10_000,
@@ -174,12 +182,9 @@ export default buildConfig({
         },
       },
     ],
-    autoRun: [{ cron: '*/10 * * * * *' }],
     // 既定は全員 (匿名含む) に開いており、GET で誰でもジョブを実行・スケジュール処理できてしまう。
-    // 実行は worker の autoRun (Local API) だけが担う
+    // 実行は POST /api/jobs/run などのサーバー内の処理が Local API で行う
     access: { run: () => false },
-    // vitest はプロセス全体に VITEST=true を設定する。テストは payload.jobs.run() を明示的に呼ぶ
-    shouldAutoRun,
     jobsCollectionOverrides: ({ defaultJobsCollection }) => ({
       ...defaultJobsCollection,
       access: {

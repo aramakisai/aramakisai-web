@@ -1,3 +1,5 @@
+import net from 'node:net';
+
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 // 実 DB を要求するため、DATABASE_URL が無い環境ではスキップする
@@ -193,7 +195,7 @@ describe.skipIf(!hasDatabase)('招待メールの送信', () => {
 
     const updated = await payload.findByID({ collection: 'users', id: user.id, overrideAccess: true });
     expect(updated.invite_status).toBe('failed');
-    expect(updated.invite_error).toBe('送信に失敗しました: smtp down');
+    expect(updated.invite_error).toBe('送信できたか確認できませんでした: smtp down');
   });
 
   it('production で SMTP_HOST 未設定だと送信されず送信失敗と記録される', async () => {
@@ -316,15 +318,15 @@ describe.skipIf(!hasDatabase)('招待メールの送信', () => {
     }
     const nextJobId = () => 900_000_000 + Math.floor(Math.random() * 1_000_000);
 
-    it('同時に 2 回実行しても送信は 1 回で、片方は skipped になる', async () => {
+    it('同時に 2 回実行しても送信は 1 回', async () => {
       const user = await createExhibitor(nextEmail(), false);
       const sendEmail = vi.spyOn(payload, 'sendEmail');
       const jobId = nextJobId();
 
-      const results = await Promise.all([callSend(user.id, jobId), callSend(user.id, jobId)]);
+      const results = await Promise.allSettled([callSend(user.id, jobId), callSend(user.id, jobId)]);
 
       expect(sendEmail).toHaveBeenCalledTimes(1);
-      expect(results.map((r) => r.kind).sort()).toEqual(['sent', 'skipped']);
+      expect(results.filter((r) => r.status === 'fulfilled' && r.value.kind === 'sent')).toHaveLength(1);
     });
 
     it('成功した後の重複実行が失敗しても sent を failed に上書きしない', async () => {
@@ -365,6 +367,213 @@ describe.skipIf(!hasDatabase)('招待メールの送信', () => {
 
       expect((await callSend(user.id, crashed + 1)).kind).toBe('sent');
       expect(sendEmail).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('送信結果の分類 (ダミー SMTP)', () => {
+    type Mode = 'ok' | 'reject-auth' | 'close-before-greeting' | 'drop-after-body';
+
+    let transportOptions: Record<string, unknown>;
+    let server: net.Server | undefined;
+    const sockets = new Set<net.Socket>();
+    let delivered = 0;
+
+    // maxRequeues などの本番設定のまま送るため、payload.config が組み立てた値を取り出す
+    beforeAll(async () => {
+      vi.resetModules();
+      vi.stubEnv('SMTP_HOST', '127.0.0.1');
+      vi.stubEnv('NOREPLY_SMTP_PASSWORD', 'dummy');
+      vi.doMock('@payloadcms/email-nodemailer', () => ({
+        nodemailerAdapter: (args: { transportOptions: Record<string, unknown> }) => {
+          transportOptions = args.transportOptions;
+        },
+      }));
+      await (await import('../payload.config')).default;
+      vi.doUnmock('@payloadcms/email-nodemailer');
+      vi.resetModules();
+      vi.unstubAllEnvs();
+    });
+
+    afterEach(async () => {
+      for (const socket of sockets) socket.destroy();
+      sockets.clear();
+      await new Promise((resolve) => (server?.listening ? server.close(resolve) : resolve(null)));
+    });
+
+    function serve(socket: net.Socket, mode: Mode) {
+      sockets.add(socket);
+      socket.on('error', () => {});
+      if (mode === 'close-before-greeting') return void socket.end();
+      let inBody = false;
+      let buffer = '';
+      const reply = (line: string) => socket.write(`${line}\r\n`);
+      reply('220 dummy ESMTP');
+      socket.on('data', (chunk) => {
+        buffer += chunk.toString();
+        let end: number;
+        while ((end = buffer.indexOf('\r\n')) >= 0) {
+          const line = buffer.slice(0, end);
+          buffer = buffer.slice(end + 2);
+          if (inBody) {
+            if (line !== '.') continue;
+            inBody = false;
+            if (mode === 'drop-after-body') return void socket.destroy();
+            delivered++;
+            reply('250 queued');
+          } else if (line.startsWith('EHLO')) reply('250-dummy\r\n250 AUTH PLAIN');
+          else if (line.startsWith('AUTH')) reply(mode === 'reject-auth' ? '535 denied' : '235 ok');
+          else if (line === 'DATA') {
+            inBody = true;
+            reply('354 go');
+          } else reply('250 ok');
+        }
+      });
+    }
+
+    /** mode が 'refused' なら誰も待ち受けていないポートへ送る */
+    async function useSmtp(mode: Mode | 'refused') {
+      delivered = 0;
+      server = net.createServer((socket) => serve(socket, mode as Mode));
+      await new Promise<void>((resolve) => server!.listen(0, '127.0.0.1', resolve));
+      const { port } = server.address() as net.AddressInfo;
+      if (mode === 'refused') await new Promise((resolve) => server!.close(resolve));
+
+      const { nodemailerAdapter } = await import('@payloadcms/email-nodemailer');
+      const adapter = await nodemailerAdapter({
+        defaultFromAddress: 'noreply@example.com',
+        defaultFromName: 'test',
+        skipVerify: true,
+        transportOptions: { ...transportOptions, port, requireTLS: false, ignoreTLS: true },
+      });
+      const { sendEmail } = adapter({ payload });
+      return vi.spyOn(payload, 'sendEmail').mockImplementation(sendEmail);
+    }
+
+    const userRecord = async (id: number) => {
+      const user = await payload.findByID({ collection: 'users', id, overrideAccess: true });
+      return {
+        status: user.invite_status ?? null,
+        error: user.invite_error ?? null,
+        claimed: user.invite_claimed_job ?? null,
+      };
+    };
+
+    const invitationJob = async (userId: number) =>
+      (await queuedInvitationJobs(userId))[0] as unknown as
+        | { id: number; totalTried: number; hasError: boolean; error?: { cancelled?: boolean } }
+        | undefined;
+
+    it('transportOptions に再キューの上限がある', () => {
+      expect(transportOptions.maxRequeues).toBe(2);
+    });
+
+    it('受理されれば sent を記録し、ジョブは残らない', async () => {
+      await useSmtp('ok');
+      const user = await createExhibitor(nextEmail());
+
+      await runInvitationJob(user.id);
+
+      expect(delivered).toBe(1);
+      expect(await userRecord(user.id)).toMatchObject({ status: 'sent', error: null });
+      expect(await invitationJob(user.id)).toBeUndefined();
+    });
+
+    it.each([
+      ['reject-auth', /Invalid login/],
+      ['refused', /ECONNREFUSED/],
+      ['close-before-greeting', /Reached maximum number of retries/],
+    ] as const)('%s は失敗を記録して確保を外し、定義の回数まで再試行する', async (mode, reason) => {
+      await useSmtp(mode);
+      const user = await createExhibitor(nextEmail());
+
+      for (const attempt of [1, 2, 3]) {
+        await runInvitationJob(user.id);
+        const record = await userRecord(user.id);
+        expect(record).toMatchObject({ status: 'failed', claimed: null });
+        expect(record.error).toMatch(/^送信に失敗しました: /);
+        expect(record.error).toMatch(reason);
+        expect(await invitationJob(user.id)).toMatchObject({
+          totalTried: attempt,
+          hasError: attempt === 3,
+        });
+      }
+      expect((await invitationJob(user.id))?.error?.cancelled).toBeFalsy();
+    });
+
+    it('本文送信後の切断は確保を外さず、再試行させずに終える', async () => {
+      await useSmtp('drop-after-body');
+      const user = await createExhibitor(nextEmail());
+
+      await runInvitationJob(user.id);
+
+      const job = await invitationJob(user.id);
+      // Payload はキャンセルしたジョブの totalTried を加算しない
+      expect(job).toMatchObject({ totalTried: 0, hasError: true, error: { cancelled: true } });
+      const record = await userRecord(user.id);
+      expect(record).toMatchObject({ status: 'failed', claimed: job?.id });
+      expect(record.error).toMatch(/^送信できたか確認できませんでした/);
+    });
+
+    it('結果を記録する前に止まったジョブの再実行は、送らずに失敗として終える', async () => {
+      const sendEmail = await useSmtp('ok');
+      const user = await createExhibitor(nextEmail());
+      const jobId = (await invitationJob(user.id))!.id;
+      const { sql } = await import('@payloadcms/db-postgres');
+      await payload.db.drizzle.execute(
+        sql`UPDATE "users" SET "invite_claimed_job" = ${jobId}, "invite_status" = NULL WHERE "id" = ${user.id}`,
+      );
+
+      await runInvitationJob(user.id);
+
+      expect(sendEmail).not.toHaveBeenCalled();
+      expect(await invitationJob(user.id)).toMatchObject({
+        hasError: true,
+        error: { cancelled: true },
+      });
+      expect(await userRecord(user.id)).toEqual({
+        status: 'failed',
+        error: '送信できたか確認できませんでした',
+        claimed: jobId,
+      });
+    });
+
+    it('結果を記録済みのジョブの再実行は何もしない', async () => {
+      const sendEmail = await useSmtp('ok');
+      const user = await createExhibitor(nextEmail());
+      const jobId = (await invitationJob(user.id))!.id;
+      const { sql } = await import('@payloadcms/db-postgres');
+      await payload.db.drizzle.execute(
+        sql`UPDATE "users" SET "invite_claimed_job" = ${jobId}, "invite_status" = 'sent' WHERE "id" = ${user.id}`,
+      );
+
+      await runInvitationJob(user.id);
+
+      expect(sendEmail).not.toHaveBeenCalled();
+      expect(await invitationJob(user.id)).toBeUndefined();
+      expect(await userRecord(user.id)).toMatchObject({ status: 'sent', error: null });
+    });
+
+    it('再送の確保で前回の招待の状態が空になる', async () => {
+      const user = await createExhibitor(nextEmail(), false);
+      const { sql } = await import('@payloadcms/db-postgres');
+      await payload.db.drizzle.execute(
+        sql`UPDATE "users" SET "invite_status" = 'sent' WHERE "id" = ${user.id}`,
+      );
+      let during: unknown = 'not called';
+      vi.spyOn(payload, 'sendEmail').mockImplementation(async () => {
+        during = (await userRecord(user.id)).status;
+      });
+      await payload.update({
+        collection: 'users',
+        id: user.id,
+        data: { resend_invite: true },
+        user: executive,
+        overrideAccess: true,
+      });
+
+      await runInvitationJob(user.id);
+
+      expect(during).toBeNull();
     });
   });
 

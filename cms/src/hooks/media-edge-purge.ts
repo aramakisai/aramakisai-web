@@ -1,6 +1,7 @@
 import type { CollectionAfterChangeHook, CollectionAfterDeleteHook } from 'payload';
 
 import type { Media } from '../payload-types';
+import { queueRequestJob } from '../jobs/request-jobs';
 import { mediaPurgeTargets, readPurgeConfig } from '../lib/edge-purge';
 
 /** 未認証で読める状態か。used_in_published は null が常に公開、true が公開、false だけが非公開 */
@@ -19,11 +20,10 @@ async function queuePurge(req: Parameters<CollectionAfterDeleteHook>[0]['req'], 
   const config = readPurgeConfig();
   if (!config) return;
   const input = mediaPurgeTargets(config.origin, doc);
-  await req.payload.jobs.queue({
+  await queueRequestJob(req, {
     task: 'purgeMediaEdgeCache',
     input,
     waitUntil: new Date(Date.now() + REPLICA_LAG_GRACE_MS),
-    req,
   });
 }
 
