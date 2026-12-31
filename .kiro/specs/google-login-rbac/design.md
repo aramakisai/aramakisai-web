@@ -398,7 +398,8 @@ declare function requireStaff(request: Request, env: StaffEnv): Promise<StaffAut
 ### Physical Data Model
 - `users.google_sub`(text、unique、index)を足す。フィールドの access(読み書きとも実行委員だけ)は `authentik_sub` と同じ
 - `users.authentik_sub` 列は P3 では落とさない(旧イメージに戻せるようにする)。`migrate:create` が生成する DROP は手で除く。P6 の後のリリースで落とす。この DROP のマイグレーションは `migrate:create` では生成されない(P3 で DROP を手で除くため)ので、手で書く
-- 削除: `users` のうち `role = 'executive'` の行。外部キーにより、`media.owner`・`student_exhibitions.owner`・`_student_exhibitions_v.version_owner` は NULL になる。`users_sessions`・`payload_locked_documents_rels`・`payload_preferences_rels` は CASCADE で消える
+- 削除: `users` のうち `role = 'executive'` の行。外部キーにより `media.owner` は NULL になり、`users_sessions`・`payload_locked_documents_rels`・`payload_preferences_rels` は CASCADE で消える
+- `student_exhibitions.owner` と `_student_exhibitions_v.version_owner` は NOT NULL のため、実行委員が所有する出展情報があると削除は失敗し、マイグレーション全体がロールバックされる(何も消えない)。`owner` は出展者ロールに限られるため、通常この状態は起きない
 - フィールドの削除は `cms-schema-check.yml` で破壊的変更として検出される。frontend は `users` を読まないので、`breaking-change-acknowledged` を付ける
 
 ## Error Handling
