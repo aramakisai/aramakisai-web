@@ -13,6 +13,7 @@ import { APIError, ValidationError, type PayloadRequest } from 'payload';
 import { denyField, executiveOnlyField } from '../access/payload-access';
 import { isHttpsUrl, isOidcEnabled, optionalEnv } from '../env';
 import { forgotPasswordEndpoint } from '../auth/forgot-password';
+import { queueRequestJob } from '../jobs/request-jobs';
 import { CMS_ROLES, isExecutive, toCmsUser, type CmsRole } from '../access/roles';
 
 const INVITE_STATUSES = [
@@ -159,7 +160,7 @@ const queueInvitationEmail: CollectionAfterChangeHook = async ({ doc, operation,
   const shouldQueue = isResendTarget && doc.role === 'student_exhibitor' && !doc.activated_at;
   if (!shouldQueue) return doc;
 
-  await req.payload.jobs.queue({ task: 'sendInvitation', input: { userId: doc.id }, req });
+  await queueRequestJob(req, { task: 'sendInvitation', input: { userId: doc.id } });
   return doc;
 };
 

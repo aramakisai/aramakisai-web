@@ -5,3 +5,4 @@ allowBuilds:
   unrs-resolver: true
 patchedDependencies:
   '@payloadcms/storage-s3': patches/@payloadcms__storage-s3.patch
+  payload@3.88.0: patches/payload@3.88.0.patch # confidential:allow
