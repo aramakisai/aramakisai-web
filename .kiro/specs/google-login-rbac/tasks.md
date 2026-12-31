@@ -78,7 +78,7 @@
   - 完了時: scope、state 不一致、拒否理由ごとのリダイレクト先、許可時の cookie 発行を単体テストで確かめられる
   - _Requirements: 1.2, 1.3, 1.5, 2.4_
 
-- [ ] 3.2 `/staff/` 向けの Google ログイン(`flow=staff`)を実装する
+- [x] 3.2 `/staff/` 向けの Google ログイン(`flow=staff`)を実装する
   - 開始では `return_to` がコールバック URL の一覧のどれかと完全一致しなければ 400 を返す。一致すれば `flow`・`return_to`・Worker の state・PKCE の verifier・Google 向けの state を、CMS ドメインの署名付き HttpOnly cookie(10 分)に入れて Google へリダイレクトする
   - コールバックではこの cookie を読み、Google の state を照合し、`return_to` をもう一度照合してから、所属判定だけで結果を決める。cookie は使ったら消す。users の行も CMS のセッションも作らない
   - 所属なら Evaluate の秘密鍵で JWT(`iss` = CMS のオリジン、`aud` = `staff`、Google のユーザー ID、小文字のメールアドレス、Worker の state、有効期間 60 秒)を署名して `return_to` へ渡す。非所属・未確認・判定不能は `return_to` へ対応する `error` を付けて返す
