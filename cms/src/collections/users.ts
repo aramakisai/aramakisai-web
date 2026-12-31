@@ -11,7 +11,7 @@ import type {
 import { APIError, ValidationError, type PayloadRequest } from 'payload';
 
 import { denyField, executiveOnlyField } from '../access/payload-access';
-import { isHttpsUrl, isOidcEnabled, optionalEnv } from '../env';
+import { isHttpsUrl, isGoogleLoginEnabled, optionalEnv } from '../env';
 import { forgotPasswordEndpoint } from '../auth/forgot-password';
 import { CMS_ROLES, isExecutive, toCmsUser, type CmsRole } from '../access/roles';
 
@@ -71,11 +71,11 @@ const enforcePasswordRequirement: CollectionBeforeOperationHook = (arg) => {
 const EXECUTIVE_LOCAL_AUTH_DISABLED = '実行委員のパスワード認証は無効です。Authentik でログインしてください。';
 
 /**
- * OIDC 有効時、実行委員の認証は Authentik に一本化する。OIDC ログインは
+ * Google ログイン有効時、実行委員の認証は Authentik に一本化する。OIDC ログインは
  * authentik-endpoints.ts がトークンを自前で発行し、この login 操作を通らない。
  */
 const rejectExecutivePasswordLogin: CollectionBeforeLoginHook = ({ user }) => {
-  if (isOidcEnabled() && user.role === 'executive') {
+  if (isGoogleLoginEnabled() && user.role === 'executive') {
     throw new APIError(EXECUTIVE_LOCAL_AUTH_DISABLED, 403, undefined, true);
   }
   return user;
@@ -95,7 +95,7 @@ const guardResetToken: CollectionBeforeOperationHook = async (arg) => {
       resetPasswordExpiration: { greater_than: new Date().toISOString() },
     },
   });
-  if (found && isOidcEnabled() && (found as { role?: CmsRole }).role === 'executive') {
+  if (found && isGoogleLoginEnabled() && (found as { role?: CmsRole }).role === 'executive') {
     throw new APIError(EXECUTIVE_LOCAL_AUTH_DISABLED, 403, undefined, true);
   }
   if (!found) {
