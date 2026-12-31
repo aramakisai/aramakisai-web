@@ -17,6 +17,14 @@ import type { CommitteeMembership } from './committee-membership'
 
 const RESPONSE_TTL_SECONDS = 60
 
+/** 同じ秘密鍵から、署名鍵と kid 付きの公開 JWK を導出する。JWKS と JWT の署名で kid を一致させる */
+export async function deriveEvalKey(pem: string): Promise<{ privateKey: CryptoKey; publicJwk: JWK }> {
+  const privateKey = await importPKCS8(pem, 'RS256')
+  const jwk = await exportJWK(createPublicKey(pem))
+  const kid = await calculateJwkThumbprint(jwk)
+  return { privateKey, publicJwk: { ...jwk, kid, alg: 'RS256', use: 'sig' } }
+}
+
 type Options = {
   membership: CommitteeMembership
   teamKeys?: JWTVerifyGetKey
@@ -26,14 +34,8 @@ type Options = {
 export function createAccessEvaluationEndpoints(options: Options): Endpoint[] {
   const pem = () => options.privateKeyPem ?? requireEnv('ACCESS_EVAL_PRIVATE_KEY')
   // 鍵の取得は初回要求まで遅らせる (env 未設定の環境でも CMS を起動できるように)
-  let cached: Promise<{ privateKey: CryptoKey; publicJwk: JWK }> | undefined
-  const signingKey = () =>
-    (cached ??= (async () => {
-      const privateKey = await importPKCS8(pem(), 'RS256')
-      const jwk = await exportJWK(createPublicKey(pem()))
-      const kid = await calculateJwkThumbprint(jwk)
-      return { privateKey, publicJwk: { ...jwk, kid, alg: 'RS256', use: 'sig' } }
-    })())
+  let cached: ReturnType<typeof deriveEvalKey> | undefined
+  const signingKey = () => (cached ??= deriveEvalKey(pem()))
   let teamKeys = options.teamKeys
   const getTeamKeys = () =>
     (teamKeys ??= createRemoteJWKSet(

@@ -71,7 +71,7 @@
   - _Requirements: 1.1, 2.4, 3.3_
 
 - [ ] 3. [web] CMS の Google ログインのエンドポイント
-- [ ] 3.1 管理画面向けの Google ログインの開始とコールバックを実装する
+- [x] 3.1 管理画面向けの Google ログインの開始とコールバックを実装する
   - 開始では Google の Discovery を使い、scope を openid・email・profile に限り、state と PKCE を付けて Google へリダイレクトする。Google ログインが無効なら 503 を返す
   - コールバックでは state と PKCE を検証し、トークンと userinfo から Google の利用者(ユーザー ID、小文字に揃えたメールアドレス、確認済みかどうか)を作り、2.2 のロール決定に渡す
   - 許可なら今と同じ Payload のセッション発行で cookie を出して管理画面へ、拒否なら理由付きでログイン画面へリダイレクトする
