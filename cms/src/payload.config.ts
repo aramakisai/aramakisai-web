@@ -21,11 +21,12 @@ import { globals } from './globals'
 import { purgeEdgeCache, readPurgeConfig, warnIfPurgeUnconfigured } from './lib/edge-purge'
 import { limitedSharp } from './lib/image-limits'
 import { richTextEditorFeatures } from './lib/rich-text-editor'
+import { readSmtpTransport } from './lib/smtp-transport'
 
 // S3 未設定のローカル開発ではディスク保存にフォールバックする。本番/staging は Cloud Run のサービス設定が必ず与える。
 const s3Bucket = optionalEnv('S3_BUCKET')
-// docker-mailserver への接続先。infisical run --env=prod には入らないため、ローカルは常にコンソール出力になる。
-const smtpHost = optionalEnv('SMTP_HOST')
+// infisical run --env=prod には SMTP_HOST が入らないため、ローカルは常にコンソール出力になる。
+const smtpTransport = readSmtpTransport(process.env)
 
 const poolConfig = await resolvePoolConfig()
 const readReplicaUrl = await resolveReadReplicaUrl()
@@ -66,26 +67,11 @@ export default buildConfig({
   cors: optionalEnv('CMS_CORS_ORIGINS')?.split(',') ?? ['*'],
   // フロントエンドは REST しか使わないため GraphQL は公開しない
   graphQL: { disable: true },
-  email: smtpHost
+  email: smtpTransport
     ? nodemailerAdapter({
         defaultFromAddress: 'noreply@aramakisai.com',
         defaultFromName: '荒牧祭実行委員会広報部',
-        transportOptions: {
-          host: smtpHost,
-          port: 587,
-          requireTLS: true,
-          auth: { user: 'noreply@aramakisai.com', pass: requireEnv('NOREPLY_SMTP_PASSWORD') },
-          // 証明書のホスト名は Service 名 (smtpHost) と別のため明示する
-          tls: { servername: 'mail.aramakisai.com' },
-          // 1 通ごとの AUTH を避け、接続を使い回す。直列で足りる量なので 1 接続にする
-          pool: true,
-          maxConnections: 1,
-          // 未設定だと greeting 前に切断するサーバーへ無制限に再接続し、送信が終わらない
-          maxRequeues: 2,
-          connectionTimeout: 10_000,
-          greetingTimeout: 10_000,
-          socketTimeout: 10_000,
-        },
+        transportOptions: smtpTransport,
       })
     : undefined,
   jobs: {
